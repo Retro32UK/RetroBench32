@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Builds the disks: python3 build.py, needs gcc-m68k-linux-gnu, ffmpeg and numpy; ext/libmad and ext/font8x8_basic.h as in the README"""
+import os, re, struct, subprocess, sys
+os.chdir(os.path.dirname(os.path.abspath(__file__))); P = 'm68k-linux-gnu-'
+def sh(c):
+    if subprocess.call(c, shell=True): sys.exit('failed: ' + c)
+if not os.path.exists('b/logos.h'): sh('python3 logos.py')
+if not os.path.exists('b/film.cdxl'): sh('python3 assets.py')
+sh('python3 boards.py'); sh('python3 models.py')
+if not os.path.exists('ref.h'): open('ref.h', 'w').write('')
+sh('python3 lofi.py')
+import math; open('b/sin.h', 'w').write(','.join(str(round(32767 * math.sin(2 * math.pi * i / 1024))) for i in range(1280)))
+MAD = 'stream frame layer3 layer12 synth bit huffman fixed timer'.split()
+F = '-ffreestanding -fno-builtin -fomit-frame-pointer -O2 -w -I. -DFPM_DEFAULT -DHAVE_LIMITS_H -DNDEBUG -U_FORTIFY_SOURCE -fno-tree-loop-distribute-patterns -mstrict-align -fno-store-merging'
+sets = []; l3 = open('ext/libmad/layer3.c').read(); t = re.search(r'static\s+struct fixedfloat \{.*?\} const rq_table\[8207\] = \{\s*# include "rq_table.dat"\s*\};', l3, re.S).group(0)
+kind = t[t.index('struct'):t.index('} const') + 1]; open('b/layer3.c', 'w').write(l3.replace(t, 'extern ' + kind + ' const rq_table[8207];'))       # 32 KB that both decoders share
+open('b/rq.c', 'w').write('#include "global.h"\n#include "fixed.h"\n#include "huffman.h"\n#include "layer3.h"\n' + kind + ' const rq_table[8207] = {\n#include "rq_table.dat"\n};\n')
+sh('%sgcc -m68000 %s -Iext/libmad -c b/rq.c -o b/rq.o' % (P, F))
+for cpu, flag, name in (('00', '-m68000', 'cpu_00'), ('20', '-m68020-60 -msoft-float', 'cpu_20')):
+    o = []
+    for f in ['cpu.c', 'libc.c'] + ['b/layer3.c' if m == 'layer3' else 'ext/libmad/%s.c' % m for m in MAD]:
+        t = 'b/%s_%s.o' % (os.path.basename(f)[:-2], cpu); o.append(t); sh('%sgcc %s %s -Iext/libmad -c %s -o %s' % (P, flag, F, f, t))
+    sh('%sld -r %s -o b/set%s.o && %sobjcopy --redefine-sym cpu_set=%s --keep-global-symbol=%s b/set%s.o' % (P, ' '.join(o), cpu, P, name, name, cpu))
+    assert not [l for l in subprocess.check_output(P + 'nm -u b/set%s.o' % cpu, shell=True, text=True).split() if l not in ('U', 'BSIN', 'rq_table')]; sets.append('b/set%s.o' % cpu)
+sh('%sgcc -m68020-60 -mhard-float -O2 -ffast-math -ffreestanding -fomit-frame-pointer -c fpu.c -o b/fpu.o' % P)
+sh('%sgcc -m68000 %s -c libc.c -o b/libc.o' % (P, F)); sh('%sgcc -m68000 %s -c hd.c -o b/hd.o' % (P, F))
+sh('gcc -O2 -w -o b/pack pack.c')
+def disk(out, define, assets, song=b''):
+    sh('%sgcc -m68000 %s %s -Wall -Wno-misleading-indentation -Wno-parentheses -c main.c -o b/main.o' % (P, F.replace(' -w', ''), define)); sh('%sas -m68000 glue.s -o b/glue.o && %sas -m68000 parts.s -o b/parts.o' % (P, P)); im = []
+    for n, base in enumerate((0, 0x01230000)):
+        sh('%sld --defsym=BASE=%d -z noexecstack --no-check-sections --no-warn-rwx-segments -T link.ld -o b/i%d.elf b/glue.o b/main.o b/hd.o b/libc.o b/fpu.o b/parts.o b/rq.o %s && %sobjcopy -O binary -j .image b/i%d.elf b/i%d.raw' % (P, base, n, ' '.join(sets), P, n, n)); im.append(open('b/i%d.raw' % n, 'rb').read())
+    end = [int(l.split()[0], 16) for l in subprocess.check_output(P + 'nm b/i0.elf', shell=True, text=True).splitlines() if l.endswith(' _end')][0]
+    a, z = (x + bytes(-len(x) % 4) for x in im); rel, last, i = [], 0, 0
+    while i < len(a):
+        if a[i:i + 2] != z[i:i + 2]:
+            assert struct.unpack('>I', z[i:i + 4])[0] - struct.unpack('>I', a[i:i + 4])[0] & 0xffffffff == 0x01230000, hex(i); d = i - last
+            while d >= 0xfffe: rel.append(0xfffe); d -= 0xfffe
+            rel.append(d); last = i; i += 4
+        else: i += 2
+    pay = a + struct.pack('>%dH' % (len(rel) + 1), *rel, 0); pay += bytes(-len(pay) % 512); main = max(end, len(pay)) + 15 & ~15; open('b/pay.in', 'wb').write(pay); sh('b/pack b/pay.in b/pay.out'); packed = open('b/pay.out', 'rb').read(); packed += bytes(-len(packed) % 512); assert len(packed) <= 196608; assets += bytes(-len(assets) % 512)
+    sh('%sas -m68000 %s --defsym CHIPSIZE=262144 --defsym CHUNK=11264 --defsym MAINSIZE=%d --defsym MAINLOAD=%d --defsym IMAGESIZE=%d --defsym ASSETSIZE=%d --defsym SONGSIZE=%d --defsym SONGLESS=%d boot.s -o b/boot.o && %sobjcopy -O binary -j .text b/boot.o b/boot.bin' % (P, '' if define else '--defsym HD=1', main, len(packed), len(a), len(assets), len(song), min(len(song), len(tune) + 11000 + 511 & ~511), P))
+    b = bytearray(open('b/boot.bin', 'rb').read()); assert len(b) <= 1024, len(b); b += bytes(1024 - len(b)); s = 0
+    for (v,) in struct.iter_unpack('>I', b):
+        s += v
+        if s > 0xffffffff: s = (s & 0xffffffff) + 1
+    b[4:8] = struct.pack('>I', ~s & 0xffffffff); d = bytes(b) + packed + assets + song; assert len(d) <= 901120, len(d); open(out, 'wb').write(d + bytes(901120 - len(d)))
+    odd = [l for o in ('main', 'hd', 'libc') for l in subprocess.check_output('%sobjdump -d b/%s.o' % (P, o), shell=True, text=True).splitlines() if re.search(r'\t(move|clr|add|sub|cmp|tst|and|or|eor|not|neg)[a-z]*[lw] .*%(sp|fp)@\(-?\d*[13579]\)', l)]; assert not odd, odd      # gcc has been seen to do this: a 68000 stops there
+    os.rename('b/i0.elf', 'b/%s.elf' % out[:-4]); os.rename('b/i0.raw', 'b/%s.raw' % out[:-4]); print('%s: program %d, all in all %d, data %d, disk %d' % (out, len(a), main, len(assets), len(d)))
+open('b/pack.in', 'wb').write((open('main.c', 'rb').read() + open('cpu.c', 'rb').read() + open('ext/libmad/layer3.c', 'rb').read())[:32768] + open('b/film.cdxl', 'rb').read()[:16384]); sh('b/pack b/pack.in b/pack.out')
+if not os.path.exists('b/song.mp3'): sh('ffmpeg -loglevel error -y -ss %s -map 0:a -c copy -map_metadata -1 -write_xing 0 -id3v2_version 0 b/song.mp3' % ('30 -t 30.1 -i song.mp3' if os.path.exists('song.mp3') else '0 -t 29.8 -stream_loop 6 -i b/m.mp3'))
+tune = open('b/lofi.bin', 'rb').read()      # the instruments of the demo's music
+song = tune + open('b/song.mp3', 'rb').read() + bytes(16); song += bytes(-len(song) % 512)
+parts = [open('b/film.cdxl', 'rb').read(), open('b/pack.out', 'rb').read()]; at = 8 * len(parts); head = body = b''
+for p in parts: head += struct.pack('>II', at, len(p)); q = p + bytes(-len(p) % 4); body += q; at += len(q)
+disk('RetroBench32.adf', '', head + body, song)
+tune += bytes(-len(tune) % 512); disk('particles.adf', '-DPARTDEMO', bytes(512), tune)
