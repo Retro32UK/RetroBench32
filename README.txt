@@ -1,4 +1,4 @@
-RETROBENCH32  version 1.13
+RETROBENCH32  version 1.14
 ==========================
 Karl @ Retro32, retro32.com                 made with Claude Code
 
@@ -357,6 +357,9 @@ PROCESSOR SPEED (OVERCLOCK) is in the menu if a TerribleFire card whose clock ca
 be set is there: TF360 and TF1260 (product 131), 50 to 100 MHz in 11 steps, and
 TF4060 (product 148), 50 to 100 MHz in 13 steps. The TerribleFire flame beside
 "THIS AMIGA" appears for every TerribleFire card that announces itself.
+A TF1260 that reports itself as product 130 has old firmware. TerribleFire's own
+speed tool asks for an upgrade there and sets nothing, and this disk does the
+same: see tf1260.com for the firmware.
   - WE ARE NOT RESPONSIBLE FOR A "TERRIBLE FIRE" ON YOUR TERRIBLEFIRE CARD. Make
     sure that you have enough cooling and that you know what you are doing. The
     disk asks you to confirm this before it sets anything above 50 MHz

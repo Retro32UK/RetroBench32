@@ -3,15 +3,16 @@
    What is written, and how, follows cpuspeed and cardcontrol.c of github.com/terriblefire/tftools (S. J. Leary, GPL-2.0): the step is written to 0x48 of the
    card's own board again and again, with interrupts off, until the clock has settled; 0x44 shows what is set. Product 131 (TF360, TF1260) wants a phase in
    the upper half as well. Product 148 (TF4060) has steps of its own and shares its flash memory with a Raspberry Pi, which is kept away meanwhile.
+   Product 130 is a TF1260 with old firmware: cpuspeed only says so and sets nothing, and so do we.
    Only while the system is gone: nothing is written to a drive any more then. A reset brings the card back to 50 MHz. */
 struct step { u16 mhz10; u8 phase; };
 static const struct step TFLOW[] = { { 500, 2 }, { 583, 3 }, { 600, 3 }, { 625, 3 }, { 667, 4 }, { 750, 0 }, { 781, 1 }, { 800, 0 }, { 833, 0 }, { 938, 1 }, { 1000, 0 } },
     TFHIGH[] = { { 500 }, { 531 }, { 625 }, { 656 }, { 688 }, { 750 }, { 781 }, { 813 }, { 875 }, { 906 }, { 938 }, { 969 }, { 1000 } }, *STEP;
-static int STEPS, tfproduct; static volatile u8 *tfcard;        /* the board of any TerribleFire card; the clock can be set if there are STEPS */
+static int STEPS, tfproduct, tfold; static volatile u8 *tfcard;        /* the board of any TerribleFire card; the clock can be set if there are STEPS */
 #include "b/tficon.h"
 static void tficon(int x, int y) { int i, k; for (i = 0; i < 28; i++) for (k = 0; k < 48; k++) { int c = TFICON[i][k >> 4] >> (30 - (k & 15) * 2) & 3; if (c) box(x + k, y + i, 1, 1, c == 1 ? HOT : c == 2 ? GOLD : 0); } }
 static void tffind(void) {
-    int i; tfcard = 0; STEPS = 0; for (i = 0; i < known.boards; i++) if (known.board[i].maker == 5080) { int p = known.board[i].product; tfproduct = p; tfcard = (volatile u8 *)known.board[i].addr; if (cpukind < 3 || !tfcard || (u32)tfcard >= 0x1000000) continue;
+    int i; tfcard = 0; STEPS = tfold = 0; for (i = 0; i < known.boards; i++) if (known.board[i].maker == 5080) { int p = known.board[i].product; tfproduct = p; tfold = p == 130; tfcard = (volatile u8 *)known.board[i].addr; if (cpukind < 3 || !tfcard || (u32)tfcard >= 0x1000000) continue;
         if (p == 131) STEP = TFLOW, STEPS = 11; else if (p == 148 && cpukind == 5) STEP = TFHIGH, STEPS = 13; if (STEPS) return; }
 }
 static void flush(void) { if (cpukind > 3) __asm__ volatile("nop\n\t.word 0xf4f8\n\tnop" : : : "memory"); else __asm__ volatile(".word 0x4e7a,0x0002\n\tor.w #0x0808,%%d0\n\t.word 0x4e7b,0x0002" : : : "d0", "cc", "memory"); }        /* cpusha bc; 68030: both caches cleared */
@@ -59,7 +60,13 @@ static int warned(void) {       /* a click says yes, ESC no */
     header("RetroBench32"); panel(80, 60, 480, 136, "WARNING: OVERCLOCKING"); tficon(494, 110); for (i = 0; i < 8; i++) txt(96, 84 + i * 11, say[i], i < 2 ? HOT : INK); txt(96, 180, "CLICK, FIRE: I UNDERSTAND", GOLD); right(544, 180, "ESC: NO, GO BACK", GOLD); pagelist(1); released();
     for (;;) { u32 f = frames; while (frames == f) ; e = input(); if (e & (I_GO | I_BACK)) break; } released(); return !(e & I_BACK);
 }
+static void tfupgrade(void) {
+    static const char *const say[] = { "This card reports itself as product 130: a TF1260", "with old firmware. TerribleFire's own speed tool", "says about it:", "", "  Card firmware is out of date. You must upgrade.", "  See tf1260.com for the latest firmware.", "", "Nothing is set on this card, it stays as it is.", "Newer firmware also reads its memory faster." }; int i;
+    header("RetroBench32"); panel(80, 60, 480, 136, "TF1260: FIRMWARE IS OUT OF DATE"); tficon(500, 76); for (i = 0; i < 9; i++) txt(96, 80 + i * 11, say[i], i == 4 || i == 5 ? GOLD : INK); right(544, 183, "CLICK, FIRE, ESC: MENU", GOLD); pagelist(1); released(); sputs("#O old\r\n");
+    for (;;) { u32 f = frames; while (frames == f) ; if (input() & (I_GO | I_BACK)) break; } released();
+}
 static void tfspeed(void) {
+    if (tfold) { tfupgrade(); return; }
     int at = tfnow(), i, e, yes = 0; char l[60], *o; const char *say = 0; if (at >= STEPS) at = 0;
     for (;;) {
         header("RetroBench32"); panel(8, 34, 200, 202, "PROCESSOR SPEED"); panel(224, 34, 408, 202, "TERRIBLEFIRE CARD: PLEASE READ");

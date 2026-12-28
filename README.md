@@ -49,7 +49,7 @@ The names of your drives' partitions (up to 6 letters) and the kind of cards are
 
 ![Warning, stability test and the flame in the menu](pictures/overclock.png)
 
-**Processor speed (overclock)** is in the menu if a TerribleFire card whose clock can be set is there: TF360 and TF1260 (product 131), 50 to 100 MHz in 11 steps, and TF4060 (product 148), 50 to 100 MHz in 13 steps. The TerribleFire flame beside "THIS AMIGA" appears for every TerribleFire card that announces itself.
+**Processor speed (overclock)** is in the menu if a TerribleFire card whose clock can be set is there: TF360 and TF1260 (product 131), 50 to 100 MHz in 11 steps, and TF4060 (product 148), 50 to 100 MHz in 13 steps. The TerribleFire flame beside "THIS AMIGA" appears for every TerribleFire card that announces itself. A TF1260 that reports itself as product 130 has old firmware. TerribleFire's own speed tool asks for an upgrade there and sets nothing, and this disk does the same: see tf1260.com for the firmware.
 
 - **We are not responsible for a "Terrible Fire" on your TerribleFire card.** Make sure that you have enough cooling and that you know what you are doing. The disk asks you to confirm this before it sets anything above 50 MHz
 - There is a stability test before the speed is yours. First 3 seconds at the present speed, then 3 seconds at every step on the way up, then 20 seconds at the speed you chose: unpacking, multiplying, dividing, the FPU if there is one, fast and chip memory, all with known results. One wrong bit, or ESC, takes it back to 50 MHz
