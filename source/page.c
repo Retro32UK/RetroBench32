@@ -38,8 +38,11 @@ static void header(const char *t) { int i, y; sync(); ptrs = 0; if (!paged) { W1
 static void spec(void); static int input(void); static int early;      /* a key while the bars still grow is not lost */
 #ifndef PARTDEMO
 static int overclocked;        /* oc.c */
+#pragma GCC push_options
+#pragma GCC optimize("Os")      /* nothing here is measured, and an Amiga with 1 MB has none to spare */
 #include "which.c"
 #include "qr.c"
+#pragma GCC pop_options
 #endif
 static char *short2(char *o, u32 v, u32 much) { return v < much ? num(o, v, 2) : num(o, v / 100, 0); }       /* two decimals, if there is room for them */
 static void summary(int page) {        /* 0: the photo */
@@ -59,7 +62,8 @@ static void summary(int page) {        /* 0: the photo */
         for (i = 0; i < nr; i++) if (R[i].name[0] == 'C' && R[i].name[1] == 'D' && k < NB) { u32 v = R[i].value; bars[k].v = v; barpx[k] = 0; bars[k].c = v >= 250 ? HOT : COOL; if (v > barmax) barmax = v; txt(24, bars[k].y, R[i].name + 5, SOFT); num(l, v, 1); right(240, bars[k].y, l, INK); k++; }
         { int x = 256 + 250 * 336 / (barmax > 250 ? barmax : 250); if (barmax >= 250) { for (i = 52; i < 158; i += 4) box(x, i, 2, 2, GOLD); txt(520, 39, ". . 25 fps", GOLD); } }
         if (!k) txt(280, 90, "not measured yet", GOLD); for (i = 0; i < nr; i++) if (R[i].name[0] == 'M' && R[i].name[1] == 'P') { if (any++) busy = R[i].value; else mp = R[i].value; }
-        if (!mp) txt(280, 196, "not measured yet", GOLD); else { o = num(l, mp, 3); put(o, " x"); big2(32, 188, l, INK, 2); txt(200, 196, "as fast as it is played", SOFT); if (busy) { o = put(l, "30 seconds played live: processor busy "); o = num(o, busy, 1); put(o, " %"); txt(32, 216, l, INK); } else txt(32, 216, "too slow to play it live", INK); }
+        if (!mp) txt(280, 196, "not measured yet", GOLD); else { o = num(l, mp, 3); put(o, " x"); big2(32, 188, l, INK, 2); txt(200, 196, "as fast as it is played", SOFT); if (busy) { o = put(l, "30 seconds played live: processor busy "); o = num(o, busy, 1); put(o, " %"); txt(32, 212, l, INK); } else txt(32, 212, "too slow to play it live", INK); }
+        for (i = 0; i < nr; i++) if (R[i].name[0] == 'M' && R[i].name[1] == 'o') { o = put(l, "In mono at 11 kHz, as low as it goes: "); o = num(o, R[i].value, R[i].dec); put(o, " x"); txt(32, 224, l, INK); break; }
 #ifndef PARTDEMO
     } else if (page == 3) three(); else if (page == 4) hardware(); else if (page == 5) cards(); else if (page == 6) drives(); else {
 #else
@@ -69,7 +73,7 @@ static void summary(int page) {        /* 0: the photo */
         panel(8, 34, 304, 202, 0); panel(328, 34, 304, 202, 0);
         for (i = 0; i < nr; i++) { struct res *r = &R[i]; const char *q = r->name; if ((r->sect == 0 && q[0] != 'F' && q[0] != 'H') || (q[0] == 'C' && q[1] == 'D') || r->sect == 50) continue;      /* the films have a page of their own */
             for (k = 0; k < 5; k++) { const char *u = H[k].first, *w = q; while (*u && *u == *w) u++, w++; if (!*u && head != k + 1) { head = k + 1; col = H[k].col; if (y[col] > 40) y[col] += 4; txt(col * 320 + 24, y[col], H[k].head, GOLD); y[col] += 10; } }
-            txt(col * 320 + 24, y[col], q, SOFT); num(l, r->value, r->dec); right(col * 320 + 232, y[col], l, INK); txt(col * 320 + 240, y[col], r->unit, SOFT); y[col] += 9; }
+            txt(col * 320 + 24, y[col], q, SOFT); num(l, r->value, r->dec); right(col * 320 + 232, y[col], l, INK); { const char *u = r->unit; for (o = l; *u && *u != ','; ) *o++ = *u++; *o = 0; } txt(col * 320 + 240, y[col], l, SOFT); y[col] += 9; }
     }
     txt(24, 243, "CLICK, FIRE, LEFT, RIGHT: OTHER PAGES", INK); right(616, 243, "RIGHT BUTTON, ESC: MENU", INK); if (page == 1 || page > 2) { pagelist(1); } else { pagelist(page); for (i = 0; i <= 76; i++) { u32 f = frames; while (frames == f) ; growbars(i); if (!early && (early = input())) { growbars(i = 76); } } }
 }

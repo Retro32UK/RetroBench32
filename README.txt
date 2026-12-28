@@ -1,4 +1,4 @@
-RETROBENCH32  version 1.16
+RETROBENCH32  version 1.17
 ==========================
 Karl @ Retro32, retro32.com                 made with Claude Code
 
@@ -11,8 +11,8 @@ source/               everything needed to build all of it
 Both disks boot by themselves on a PAL Amiga with 1 MB, Kickstart 1.3 or
 newer, from the A500 to accelerated AGA machines. They use a 68020 or better,
 an FPU, AGA and fast RAM if they are there. No system is running during the
-tests. The floppy is never written to, and hard drives only if you ask for it: see
-HARD DRIVES below.
+tests. Nothing is written to any disk or drive unless you ask for it: see
+HARD DRIVES and SAVE RESULTS TO DISK below.
 On an NTSC Amiga everything runs too, but the bottom lines of the pages are cut
 off.
 
@@ -29,7 +29,8 @@ benchmark, with these differences:
     Amiga keys) is the way back
   - Before it takes over, every file system is asked to write what it still has
     and then to stop, so that nothing is left half written
-  - Drives are only read, never written to. To measure writing, start from the disk
+  - The tests only read drives. To measure writing, start from the disk. The one
+    thing it can write is the text file of SAVE RESULTS TO DISK
   - The floppy is not measured
 For figures to compare with others, the disk is the better way: a Workbench with
 many extras can leave slower memory for the program ("Program at" in the menu).
@@ -81,8 +82,8 @@ Dhrystones and MIPS  (5 s)
 MFLOPS  (5 s)
   What   Additions and multiplications in the FPU.
   Why    Ray tracers and maths programs lived on the FPU.
-  Shows  Millions of FPU operations a second. Missing without an FPU, as on a
-         68LC040, 68LC060 or a stock A1200.
+  Shows  Millions of FPU operations a second. The photo page says FAILED
+         without an FPU, as on a 68LC040, 68LC060 or a stock A1200.
 
 Chip read  (3 s)
   What   The processor reads a long piece of chip memory.
@@ -189,7 +190,9 @@ FPU Mandelbrot  (6 s)
   What   A zoom into the Mandelbrot set, calculated by the FPU.
   Why    MFLOPS on its own is dry; this is the same FPU doing something to
          look at.
-  Shows  How much of the FPU's speed arrives in a real loop. Only with an FPU.
+  Shows  How much of the FPU's speed arrives in a real loop. Without an FPU
+         the processor works out every number itself, and it shows: many times
+         slower.
 
 Custom chips
 ------------
@@ -253,6 +256,13 @@ MP3 decoding, MP3 busy  (up to 45 s)
          accelerator.
   Shows  Above 1 x live it can. "Busy" says how much of the processor that
          takes: at 47 % the other half is free for other things.
+
+Mono MP3 11 kHz, Mono MP3 busy  (up to 15 s)
+  What   Decodes the same MP3 to one channel at 11025 Hz. A machine that is
+         fast enough plays 10 seconds of it.
+  Why    It is the least there is to an MP3: only the lowest quarter of the
+         sound is worked out.
+  Shows  Above 1 x live the machine can play an MP3 at all, if not a good one.
 
 CDXL films  (2 to 7 s each)
   What   A film with sound in up to twelve sizes: 32 colours on all, HAM6 on
@@ -370,8 +380,20 @@ and drives. One photo of it is all that is needed:
     ranking, where you type a name and send it. The results are in the link
     itself; they are listed only once you have sent them
   - or send the photo to Karl. source/decode.py turns photos into a table
+SCORE beside it is the overall score: 40 % 3D, 30 % Dhrystones, 10 % reading
+memory, 20 % the FPU. A processor without an FPU gets nothing for that part. About
+1000 for a 68060 with FPU at 100 MHz. It needs the results of RUN ALL TESTS.
 The names of your drives' partitions (up to 6 letters) and the kind of cards are
 in it, but nothing about you.
+
+SAVE RESULTS TO DISK writes everything that was measured to a text file:
+  - From the floppy: put in a formatted 880 KB AmigaDOS disk of your own (OFS or
+    FFS). A new file is added in free blocks only, and read back. Nothing is
+    written to a disk that is full, write protected, not validated or odd in any
+    way, nor to the RetroBench32 disk
+  - From a hard drive: AmigaDOS makes the file, in the drawer RetroBench32 was
+    started from, if there is enough space
+  - No file is ever replaced: they are called RetroBench32-1.txt, -2 and so on
 
 PROCESSOR SPEED (OVERCLOCK) is in the menu if a TerribleFire card whose clock can
 be set is there: TF360 and TF1260 (products 130 and 131), 50 to 100 MHz in 11
@@ -391,13 +413,16 @@ ask for an upgrade there; this disk sets its clock as the cpuspeed of December
   - 20 seconds are a start, not a proof. RUN ALL TESTS afterwards is a longer one
   - If it freezes, that speed is too fast: switch off and on. A reset also brings
     back 50 MHz
-  - Hard drives are safe from it: once the menu is there, nothing is written to
-    any drive any more
+  - Your drives are safe from it: once the menu is there, nothing is written to a
+    hard drive any more. SAVE RESULTS TO DISK goes back to 50 MHz for as long as
+    it writes to your floppy; started from a hard drive, it does not save at all
+    after overclocking, until the next restart
 What was measured before is forgotten, so that results of two speeds are never
 mixed, and the ranking shows such results as overclocked. The setting is gone
 after a reset: for your Workbench use cpuspeed from TerribleFire's own tools,
 https://github.com/terriblefire/tftools, which this follows.
-It has been tested with an imitation of the cards, not yet on a real one.
+Real TF1260 cards of both kinds (products 130 and 131) are in the ranking at 100.9
+MHz. The TF4060 has only been tested with an imitation of the card.
 
 THE RESULTS are eight pages: the photo page; the machine and its
 Dhrystones; all figures; CDXL and MP3; the RetroBench3D score, with the system,

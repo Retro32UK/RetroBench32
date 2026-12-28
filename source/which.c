@@ -3,7 +3,7 @@
    How the chips are told apart follows xSysInfo (Stefan Reinauer, BSD-2-Clause), the names of cards come from identify.library (Richard Koerber, LGPL 3). */
 #include "b/boards.h"
 #define B8(a) (*(volatile u8 *)(a))
-static struct { const char *name; char is[50]; } HW[16]; static int nhw;
+static struct { const char *name; char is[50]; } HW[18]; static int nhw;
 static char *hw(const char *name) { HW[nhw].name = name; return HW[nhw++].is; }
 static const char *kickname(int v, int r) {
     switch (v) { case 31: return "1.1"; case 33: return "1.2"; case 34: return "1.3"; case 36: return "2.0"; case 37: return r >= 299 ? "2.05" : "2.04"; case 38: return "2.1"; case 39: return "3.0"; case 40: return "3.1"; case 44: return "3.5"; case 45: return "3.9"; case 46: return "3.1.4"; case 47: return r >= 115 ? "3.2.3" : r >= 111 ? "3.2.2" : r >= 102 ? "3.2.1" : "3.2"; case 48: return "3.3"; } return 0;
@@ -18,14 +18,16 @@ static void report(void) {
     char *o; int i, den = W16(0x7c) & 255, ag = W16(4) >> 8 & 0x7f, fat = fatgary(), gay = fat ? 0 : gayle(), ram = fat ? B8(0xde0043) : 0, ecs, v, r, ntsc = ag >> 4 & 1; const char *m; static const char *const c[] = { "MC68000", "MC68010", "MC68020", "MC68030", "MC68040", "MC68060" };
     for (i = 0; i < 32; i++) if ((W16(0x7c) & 255) != den) den = 0; if (den == 255) den = 0; ecs = den == 0xfc;
     m = fat ? (aga ? "Amiga 4000" : "Amiga 3000") : gay == 0xd1 ? "Amiga 1200" : gay == 0xd0 ? "Amiga 600" : aga ? (known.cd32 ? "Amiga CD32" : "an Amiga with AGA chips") : known.cdtv ? "Amiga CDTV" : ecs ? "Amiga 500 Plus, or 2000 with ECS" : "Amiga 500, 1000 or 2000";
+    if (!fat && !gay && !aga && !known.on) { int k, n = 0; for (i = 0; i < known.boards; i++) { int id = known.board[i].maker; for (k = 0; k < i && known.board[k].maker != id; k++) ; n += k == i && id != 5080; } if (n >= 3) m = "Amiga 2000, going by its cards"; }      /* no other one without AGA and Gayle has the slots */
     put(hw("Your computer"), m);
-    o = put(hw("Central processing unit"), cpukind == 5 && !fpu ? "MC68LC060" : cpukind == 4 && !fpu ? "MC68LC040" : cpukind == 2 && !memsize(0) && aga ? "MC68EC020" : c[cpukind]); *o++ = ' '; o = num(o, (mhz + 5) / 10, 1); o = put(o, " MHz"); if (cpukind == 5) { o = put(o, " (rev "); o = num(o, pcr() >> 8 & 255, 0); put(o, ")"); }
+    o = put(hw("Central processing unit"), cpukind == 5 && !fpu ? "MC68LC060" : cpukind == 4 && !fpu ? "MC68LC040" : cpukind == 2 && !memsize(0) && aga ? "MC68EC020" : c[cpukind]); *o++ = ' '; o = num(o, (mhz + 5) / 10, 1); o = put(o, " MHz"); if (uncached) put(o, " (its cache does not work here)"); if (cpukind == 5) { o = put(o, " (rev "); o = num(o, pcr() >> 8 & 255, 0); put(o, ")"); }
     put(hw("Floating point unit"), !fpu ? "not available" : cpukind == 5 ? "68060fpu" : cpukind == 4 ? "68040fpu" : bt->attn & 0x20 ? "MC68882" : "MC68881");
     o = hw("Memory management unit"); if (cpukind < 3) put(o, "not available"); else if (cpukind == 3) put(o, "68030mmu, unless it is an EC030"); else { o = put(o, cpukind == 5 ? "68060mmu " : "68040mmu "); put(o, bt->chipok ? "not active" : "running"); }
     o = put(hw("Custom graphics chip"), den == 0xf8 ? "AGA Lisa 4203" : ecs ? "ECS Denise 8373" : "OCS Denise 8362"); o = put(o, " (rev "); o = num(o, den & 7, 0); put(o, ")");
     o = hw("Custom animation chip"); if (ag >= 0x20 && (ag & 15) >= 2) { o = put(o, ntsc ? "AGA NTSC Alice 8374, rev " : "AGA PAL Alice 8374, rev "); put(o, (ag & 15) <= 2 ? "0-2" : "3-4"); } else if (ag >= 0x20) { o = put(o, ntsc ? "ECS NTSC " : "ECS PAL "); put(o, fat ? "Super Agnus 8372b 2M" : memsize(1) > 1024 ? "Super Agnus 8375 2M" : "Fatter Agnus 8372a 1M"); } else put(o, ntsc ? "OCS NTSC Agnus 8361/8370 512K" : "OCS PAL Agnus 8367/8371 512K");
     o = put(hw("Other custom chips"), "Paula 8364 (rev "); o = num(o, W16(0x16) & 0xfe, 0); o = put(o, ")"); if (ram && ram != 255) { o = put(o, ", Ramsey (rev "); o = num(o, ram, 0); o = put(o, ")"); } if (gay) { o = put(o, ", Gayle (rev "); o = num(o, gay, 0); put(o, ")"); } else put(o, ", Gary");
     put(hw("Graphics system"), aga ? "Amiga AGA" : ag >= 0x20 && ecs ? "Amiga ECS" : ag >= 0x20 ? "Amiga OCS with an ECS Agnus" : "Amiga OCS");
+    put(hw("Running on"), known.on == ON_UAE ? "an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "an emulator: Copperline" : known.on == ON_PISTORM ? "an Amiga with a PiStorm" : "no emulator found"); if (known.host[0]) put(hw(""), known.host);
     put(hw("Hardware clock"), known.clock || (known.execver < 36 && (B8(0xdc003f) & 15) == 4) ? "clock found" : "not found");
     amount(hw("Max. chip memory"), memsize(1)); amount(hw("Max. fast memory"), memsize(0));
     romversion(&v, &r); o = num(hw("ROM chip version"), v, 0); *o++ = '.'; o = num(o, r, 0); if (kickname(v, r)) { o = put(o, " (Kickstart "); o = put(o, kickname(v, r)); put(o, ")"); }

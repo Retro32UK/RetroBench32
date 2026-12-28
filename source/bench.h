@@ -24,6 +24,7 @@ struct cpu {
     u32 (*rayline)(u8 *pic, const struct rays *R, int y, int step, int first);
     u32 (*pathline)(u8 *pic, u16 *sum, const struct rays *R, int y, int n, int step);        /* step: 4, 2 or 1; + 8: the even ones are there already */
     void (*c2pdark)(const u8 *src, u8 *dst, u32 plane, u32 pixels, u8 *had);
+    int (*mp3mono)(const u8 *data, u32 size, int first, s8 *out, s8 *none, u32 *samples);      /* the same in mono at 11025 Hz */
 };
 extern const struct cpu cpu_00, cpu_20;
 extern void dhry(u32 rounds); extern void adds(u32 n); extern void chipmode(u32 mode); extern void fpu_ops(u32 n);

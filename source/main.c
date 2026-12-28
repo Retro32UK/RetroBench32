@@ -24,7 +24,7 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TW 80
 #define TH 128
 #define COPSIZE 2048
-#define VERSION "1.16"
+#define VERSION "1.17"
 #define WORK 0x4000
 #define WORKSIZE 0x28000
 #define EXTRA (WORK + WORKSIZE)       /* 80 KB more */
@@ -132,8 +132,8 @@ static void ramp(void) {        /* a warm palette for the chunky pictures: 256 c
     for (i = 0; i < n; i++) { int k = i * (1024 / n); colour(i, mixc(key[k >> 8], key[(k >> 8) + 1], k & 255)); }
 }
 /* --- the list of results */
-#define MAXR 64
-static struct res { const char *name, *unit; u32 value; u8 dec, sect; } R[MAXR]; static int nr, sect, count; static int cached; static const char *title;
+#define MAXR 72
+static struct res { const char *name, *unit; u32 value; u8 dec, sect; } R[MAXR]; static int nr, sect, count; static int cached, uncached, unsteady; static const char *title;
 static void result(const char *name, u32 value, int dec, const char *unit) {
     char l[60], *o; struct res *r; int at = 0, k; while (at < nr && R[at].name != name) at++; if (at == nr) { if (nr == MAXR) return; for (at = 0; at < nr && R[at].sect <= sect; at++) ; for (k = nr++; k > at; k--) R[k] = R[k - 1]; } r = &R[at]; r->name = name;      /* in the order of the tests, whichever ran first */ r->unit = unit; r->value = value; r->dec = dec; r->sect = sect;
     o = put(l, name); o = put(o, ": "); o = num(o, value, dec); o = put(o, " "); put(o, unit); clearline(29); clearline(30); centre(29, l);
@@ -164,7 +164,8 @@ static void t_sys(void) {
 static u32 fastread(u8 *f, u32 longs, int secs, int part) { u32 t = now(), n = 0; int i, k = 32768 / longs; do { for (i = 0; i < k; i++) chipread(f, longs); n += 128; } while (now() - t < SECS(secs) / part); return per(n, now() - t, 1); }
 static u32 cacheread(int secs, int part) { u32 t = now(), n = 0; do { hotread(bt->fast, 128); n += 64; } while (now() - t < SECS(secs) / part); return per(n, now() - t, 1); }
 static void look(void) {           /* before the menu: the clock, and whether the cache holds data */
-    static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t = now(), n = 0, a, b; do { adds(is020 ? 400 : 100); n += is020 ? 400 : 100; } while (now() - t < SECS(1) / 4); mhz = per(n, now() - t, cyc[cpukind]) / 10000;
+    static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t = now(), n = 0, a, b; do { adds(is020 ? 400 : 100); n += is020 ? 400 : 100; } while (now() - t < SECS(1) / 4); mhz = per(n, now() - t, cyc[cpukind]) / 10000; uncached = 0;
+    if ((cpukind == 2 || cpukind == 3) && known.on != ON_UAE && known.on != ON_PISTORM) { extern void divs_(u32); u32 m; t = now(); n = 0; do { divs_(40); n += 40; } while (now() - t < SECS(1) / 8); m = per(n, now() - t, 23080) / 100000; sputs("#C "); { char l[20]; num(l, m, 2); sputs(l); } sputs("\r\n"); if (m > mhz + mhz / 4 && m < mhz * 6) mhz = m, uncached = 1; }
     if (cpukind < 3 || !bt->fast) return; a = cacheread(1, 8); b = fastread(bt->fast, 16384, 1, 8); cached = a > b + b / 3 ? 1 : -1;
 }
 static void t_mem(void) {
@@ -204,9 +205,30 @@ static void t_roto(void) {
         u32 a = (now() - t) / (E >> 7); s32 z = 260 + (SN(a * 3) >> 8), c = COS(a * 2) * z >> 7, s = SN(a * 2) * z >> 7;
         cpu->roto(big, texture, -160 * c + 100 * s + (a << 14), -160 * s - 100 * c, c, s, 320, 200); BUFFERED(cpu->c2p(big, p, 8000, depth, 64000)); n++; } while (now() - t < SECS(6)); result("Texture mapping", per(n, now() - t, 100), 2, "fps"); done();
 }
+/* without an FPU the same picture is worked out as programs had to do it there: every number taken apart, multiplied or added in pieces, and put together again.
+   Single precision as in the FPU test, cut off instead of rounded and without infinities, which only makes it faster */
+static u32 smul(u32 a, u32 b) {
+    u32 s = (a ^ b) & 0x80000000; int e = (int)(a >> 23 & 255) + (int)(b >> 23 & 255) - 126; u32 m; if (!(a & 0x7f800000) || !(b & 0x7f800000)) return 0;
+    a = a << 8 | 0x80000000; b = b << 8 | 0x80000000; m = (a >> 16) * (u32)(u16)(b >> 16) + ((a >> 16) * (u32)(u16)b >> 16) + ((b >> 16) * (u32)(u16)a >> 16);
+    if (!(m >> 31)) m <<= 1, e--; return e <= 0 ? 0 : s | (u32)e << 23 | (m >> 8 & 0x7fffff);
+}
+static u32 sadd(u32 a, u32 b) {
+    u32 x, y, s; int e, d; if ((a & 0x7fffffff) < (b & 0x7fffffff)) x = a, a = b, b = x; if (!(b & 0x7f800000)) return a;
+    e = a >> 23 & 255; d = e - (int)(b >> 23 & 255); if (d > 24) return a; s = a & 0x80000000; x = (a & 0x7fffff | 0x800000) << 6; y = (b & 0x7fffff | 0x800000) << 6 >> d;
+    if ((a ^ b) >> 31) { x -= y; if (!x) return 0; while (x < 0x200000) x <<= 8, e -= 8; while (x < 0x20000000) x <<= 1, e--; } else { x += y; if (x >> 30) x >>= 1, e++; }
+    return e <= 0 ? 0 : s | (u32)e << 23 | (x >> 6 & 0x7fffff);
+}
+#define SF(n) sadd(0x4b400000 + (n), 0xcb400000)
 static void t_fpu(void) {
-    u32 t, n = 0; int i; u8 *p; if (!fpu) return; section("FPU: MANDELBROT"); p = chunkyscreen(); go(); t = now();
-    do { fpu_mandel(big, 320, 200, n * 5); if (!aga) for (i = 0; i < 64000; i++) big[i] >>= 3; BUFFERED(cpu->c2p(big, p, 8000, depth, 64000)); n++; } while (now() - t < SECS(6)); result("FPU Mandelbrot", per(n, now() - t, 100), 2, "fps"); done();
+    u32 t, n = 0, all = 0, s = 0x3c23d70a; int i, k = 0; u8 *p; section(fpu ? "FPU: MANDELBROT" : "MANDELBROT WITHOUT FPU"); p = chunkyscreen(); go(); t = now();
+    if (fpu) { do { fpu_mandel(big, 320, 200, n * 5); if (!aga) for (i = 0; i < 64000; i++) big[i] >>= 3; BUFFERED(cpu->c2p(big, p, 8000, depth, 64000)); n++; } while (now() - t < SECS(6)); result("FPU Mandelbrot", per(n, now() - t, 100), 2, "fps"); done(); return; }
+    for (i = 0; i < 16000; i++) ((u32 *)big)[i] = 0;
+    do {        /* 8 pixels at a time, all over the picture; what it takes to show them does not count */
+        t = now(); do { int u = (u32)k * 3001 % 8000, x = u % 40 * 8, y = u / 40, e = x + 8; u8 *d = big + y * 320 + x; u32 b = sadd(smul(SF(y - 100), s), 0x3e06f694);
+            for (; x < e; x++) { u32 a = sadd(smul(SF(x - 160), s), 0xbf3e5c92), p = 0, q = 0; for (i = 0; i < 48; i++) { u32 pp = smul(p, p), qq = smul(q, q); if (sadd(pp, qq) > 0x40800000) break; q = sadd(smul(sadd(p, p), q), b); p = sadd(sadd(pp, qq ^ 0x80000000), a); } *d++ = i == 48 ? 0 : (i * 5 + 8) >> (aga ? 0 : 3); }
+            n++; if (++k == 8000) { k = 0; s = smul(s, 0x3f321896); } } while (k && now() - t < SECS(1)); all += now() - t;
+        cpu->c2p(big, p, 8000, depth, 64000); } while (all < SECS(6));
+    result("FPU Mandelbrot", per(n, all, 1000) / 8000, 3, "fps, without an FPU"); done();
 }
 /* --- sound */
 static void audio(int ch, const s8 *p, u32 len, int period, int vol) { volatile u16 *a = (volatile u16 *)(0xdff0a0 + ch * 16); *(volatile u32 *)a = (u32)p; a[2] = len >> 1; a[3] = period; a[4] = vol; }
@@ -221,25 +243,27 @@ static void t_mix(void) {
 #define FR 576              /* samples for each side from a frame, at half the rate */
 #define RING (FR * 32)
 static s8 pl[FR] __attribute__((aligned(4))), pr[FR] __attribute__((aligned(4)));
-static void t_mp3(void) {      /* 30 seconds of a song, played while it is decoded; what counts is the time the decoder takes */
-    u32 u, smp, busy = 0, wr = 0, rd = 0, start = 0, sec = 0, late = 0, i, x; s8 *b = (s8 *)work; int first = 1, k; const u32 period = (E * 5 + 11025) / 22050; char l[48], *o;
+static void playmp3(int low) {      /* 30 seconds of a song, played while it is decoded; what counts is the time the decoder takes */
+    u32 u, smp, busy = 0, wr = 0, rd = 0, start = 0, sec = 0, late = 0, i, x; s8 *b = (s8 *)work; int first = 1, k; const u32 rate = low ? 11025 : 22050, period = (E * 5 + rate / 2) / rate, piece = low ? FR / 2 : FR; char l[48], *o;
     u32 skip = bt->songsize ? *(u32 *)bt->song + 4 : 0; int whole = bt->songsize > 400000; const u8 *data = bt->song + skip; u32 size = !bt->songsize ? 0 : whole ? bt->songsize - skip : 11000;       /* little memory: only how it begins */ int playing = 0;
-    if (!size) return; section("MP3, 128 kbit/s STEREO"); centre(29, "DECODING"); screen(0, 0, 0, 0, 0); go();
+    if (!size) return; section(low ? "MP3 IN MONO AT 11 kHz" : "MP3, 128 kbit/s STEREO"); centre(29, "DECODING"); screen(0, 0, 0, 0, 0); go();
     for (;;) {
-        if (playing) for (;;) { rd = (now() - start) * 5 / period; if (rd >= wr) { if (!late) late = 1; break; } if (wr - rd <= RING - FR) break; idle(); }
-        u = now(); k = cpu->mp3(data, size, first, pl, pr, &smp); first = 0;
-        if (smp) { x = wr % RING; for (i = 0; i < FR / 4; i++) { ((u32 *)(b + x))[i] = ((u32 *)pl)[i]; ((u32 *)(b + RING + x))[i] = ((u32 *)pr)[i]; } wr += FR; }
+        if (playing) for (;;) { rd = (now() - start) * 5 / period; if (rd >= wr) { if (!late) late = 1; break; } if (wr - rd <= RING - piece) break; idle(); }
+        u = now(); k = (low ? cpu->mp3mono : cpu->mp3)(data, size, first, pl, pr, &smp); first = 0;
+        if (smp) { x = wr % RING; for (i = 0; i < piece / 4; i++) { ((u32 *)(b + x))[i] = ((u32 *)pl)[i]; if (!low) ((u32 *)(b + RING + x))[i] = ((u32 *)pr)[i]; } wr += piece; }
         busy += now() - u;
         if (!k) { if (playing && whole) break; first = 1; }         /* the end */
-        if (!playing && (wr >= RING - FR || busy > SECS(8))) {
+        if (!playing && (wr >= RING - piece || busy > SECS(8))) {
             if (busy * 5 / period >= wr) break;                      /* this one cannot do it */
-            audio(0, b, RING, period, 64); audio(1, b + RING, RING, period, 64); W16(0x96) = 0x8203; start = now(); playing = 1; clearline(29); centre(29, "PLAYING");
+            audio(0, b, RING, period, 64); audio(1, low ? b : b + RING, RING, period, 64); W16(0x96) = 0x8203; start = now(); playing = 1; clearline(29); centre(29, "PLAYING");
         }
-        if (playing && rd / 22050 != sec) { sec = rd / 22050; o = put(l, "Playing "); o = num(o, sec, 0); o = put(o, " s   processor busy "); o = num(o, busy / (wr / 100 * period / 5 / 10), 1); put(o, " %"); clearline(29); centre(29, l); if (sec >= 30) break; }
+        if (playing && rd / rate != sec) { sec = rd / rate; o = put(l, "Playing "); o = num(o, sec, 0); o = put(o, " s   processor busy "); o = num(o, busy / (wr / 100 * period / 5 / 10), 1); put(o, " %"); clearline(29); centre(29, l); if (sec >= (low ? 10 : 30)) break; }
     }
-    { u32 live = wr / 10 * period / 5 * 10; result("MP3 decoding", live / (busy / 1000 ? busy / 1000 : 1), 3, "x live"); if (playing) { result("MP3 busy, 30 s live", busy / (live / 1000), 1, late ? "% (gaps)" : "%"); } else { centre(30, "too slow here to play it live"); hold(hz * 2); } }
+    { u32 live = wr / 10 * period / 5 * 10; result(low ? "Mono MP3, 11 kHz" : "MP3 decoding", live / (busy / 1000 ? busy / 1000 : 1), 3, "x live"); if (playing) { result(low ? "Mono MP3 busy" : "MP3 busy, 30 s live", busy / (live / 1000), 1, late ? "% (gaps)" : "%"); } else { centre(30, "too slow here to play it live"); hold(hz * 2); } }
     hush(); done();
 }
+static void t_mp3(void) { playmp3(0); }
+static void t_mono(void) { playmp3(1); }        /* the least a machine has to do for an MP3: can it at all? */
 /* --- CDXL: films from memory as a player shows them after the disc has delivered: every plane to its place, colours, sound */
 static const struct size { const char *name; u16 w, h; u8 kind; } SZ[] = { { "CDXL 160x96 32 COL", 160, 96, 2 }, { "CDXL 320x200 32 COL", 320, 200, 2 }, { "CDXL 320x240 32 COL", 320, 240, 2 }, { "CDXL 160x96 HAM6", 160, 96, 0 }, { "CDXL 176x144 HAM6", 176, 144, 0 }, { "CDXL 320x136 HAM6", 320, 136, 0 }, { "CDXL 320x200 HAM6", 320, 200, 0 }, { "CDXL 320x240 HAM6", 320, 240, 0 }, { "CDXL 160x96 HAM8", 160, 96, 1 }, { "CDXL 320x136 HAM8", 320, 136, 1 }, { "CDXL 320x200 HAM8", 320, 200, 1 }, { "CDXL 320x240 HAM8", 320, 240, 1 }, { 0 } };
 #define FHEAD 64            /* of a chunk of the film: its header and the 16 colours */
@@ -403,17 +427,25 @@ static char *machine(char *o) {
 #include "page.c"
 #include "demo.c"
 #ifndef PARTDEMO
+#pragma GCC push_options
+#pragma GCC optimize("Os")
 #include "menu.c"
+#pragma GCC pop_options
 #endif
 #define BARFONT FONT
 #include "bar.h"
+void ciaget(void), ciaput(void), retake(void);
+#ifdef PARTDEMO
+void ciaget(void) { CIAA(13) = 0x7f; CIAB(13) = 0x7f; } void ciaput(void) { }
+#endif
+void retake(void) { W16(0x9e) = 0x00ff; W16(0x32) = 368; ciaget(); timer(); W16(0x9c) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; }      /* the machine is ours again: glue.s, borrow */
 static int starting = 1;      /* the loader's progress screen is still there */
 static void step(int p, const char *t) { barpercent(chip + BARPLANE, p); bartext(chip + BARPLANE, BARLINE1, 1, t); }
 void crash(u32 pc) { int i; sputs("#CRASH at "); for (i = 28; i >= 0; i -= 4) sputc("0123456789abcdef"[pc >> i & 15]); sputs("\r\n"); if (starting) { char l[40], *o = barput(l, "FAULT AT "); hex(o, pc); bartext(chip + BARPLANE, BARLINE2, 1, l); for (;;) ; } for (;;) W16(0x180) = 0xf00; }
 int main(struct boot *b) {
     u32 v; char l[60]; bt = b; chip = b->chip; text = chip; work = chip + WORK; extra = chip + EXTRA; as = (const struct asset *)b->assets;
     cop = (u16 *)(chip + 0x2800);
-    W16(0x9a) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x96) = 0x7fff; W16(0x9e) = 0x00ff; W16(0x32) = 368; CIAA(13) = 0x7f; CIAB(13) = 0x7f;
+    W16(0x9a) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x96) = 0x7fff; W16(0x9e) = 0x00ff; W16(0x32) = 368; ciaget();
     aga = (W16(0x7c) & 0xff) == 0xf8 && (b->attn & 2); v = W16(4) >> 8 & 0x7f; if (v >= 0x20) W16(0x1dc) = v & 0x10 ? 0 : 0x20; hz = v & 0x10 ? 60 : 50; E = hz == 50 ? 709379UL : 715909UL;
     is020 = b->attn >> 1 & 1; cpukind = b->attn & 0x80 ? 5 : b->attn & 8 ? 4 : b->attn & 4 ? 3 : b->attn & 2 ? 2 : b->attn & 1; cpu = is020 ? &cpu_20 : &cpu_00; fpu = is020 && (b->attn & 0x70);
     { u32 *d = (u32 *)text; for (v = 0; v < TW * TH / 4; v++) d[v] = 0; } step(98, "TIMING THE PROCESSOR"); timer(); W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; __asm__ volatile("move.w #0x2000,%sr");
@@ -422,7 +454,7 @@ int main(struct boot *b) {
     for (v = 1;; v = 0) if (options(v)) demo();
 #endif
 #ifndef PARTDEMO
-    sputs("\r\n#M RetroBench32 " VERSION ": "); machine(l); sputs(l); sputs("\r\n"); look(); step(99, "LISTING WHAT IS IN THIS AMIGA");
+    sputs("\r\n#M RetroBench32 " VERSION ": "); machine(l); sputs(l); sputs("\r\n"); look(); { extern u32 emu68(void); if (cpukind == 4 && !known.on && emu68()) known.on = ON_PISTORM; } step(99, "LISTING WHAT IS IN THIS AMIGA");
     if (b->loadlines) result("Floppy, sequential", (b->loadbytes >> 6) * hz * 10 / 16 / b->loadlines, 1, "KB/s"); if (b->hdspeed) result("Hard disk read", b->hdspeed, 0, "KB/s"); report(); step(100, "READY"); starting = 0;
     if (!(CIAA(0) & 0x80)) { if (options(0)) demo(); }        /* fire held down: straight to it */
     menu();

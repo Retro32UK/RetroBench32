@@ -57,13 +57,13 @@ close: if (hostfile != overlay[1]) dos(-36, hostfile, 0, 0);
 out: if (message) { ex(-132, 0, 0, 0, 0); ex(-378, 0, 0, 0, (void *)message); } return 0;
 }
 /* every file system writes what it has not yet written, and then takes nothing more. One that does not answer is not waited for longer than ten seconds */
-static void all(int type, s32 arg) {
-    u32 n = 0, k, d, sent; ex(-132, 0, 0, 0, 0); d = L(L(dosbase + 34) + 24) << 2; d = L(d + 4) << 2;
+int all(int type, s32 arg) {       /* returns how many have not answered. Their packets stay theirs: from then on nothing more is asked */
+    static int stuck; u32 n = 0, k, d, sent; if (stuck) return stuck; ex(-132, 0, 0, 0, 0); d = L(L(dosbase + 34) + 24) << 2; d = L(d + 4) << 2;
     for (; d && n < 32; d = L(d) << 2) { u32 task = L(d + 8), f = L(d + 28), e; if (L(d + 4) || !task || f < 64 || f > 0x3fffffff) continue; f <<= 2; e = L(f + 8); if (L(f) > 0xffff || e < 64 || e > 0x3fffffff || L(e << 2) < 10 || L(e << 2) > 64) continue; for (k = 0; k < n; k++) if (pkt[k].arg[6] == task) break; if (k < n) continue;
         for (k = 0; k < sizeof pkt[0] / 4; k++) ((u32 *)&pkt[n])[k] = 0; *(u32 *)((u8 *)&pkt[n] + 10) = (u32)&pkt[n].link; *(u32 *)((u8 *)&pkt[n] + 14) = (u32)packets; *(u16 *)((u8 *)&pkt[n] + 18) = sizeof pkt[0]; ((u8 *)&pkt[n])[8] = 5;
         pkt[n].link = (u32)&pkt[n]; pkt[n].port = (u32)packets; pkt[n].type = type; pkt[n].arg[0] = arg; pkt[n].arg[6] = task; n++; }
     ex(-138, 0, 0, 0, 0); for (k = 0; k < n; k++) ex(-366, 0, 0, (void *)pkt[k].arg[6], &pkt[k]);
-    for (sent = n, k = 0; sent && k < 100; ) { if (ex(-372, 0, 0, packets, 0)) sent--; else dos(-198, 5, 0, 0), k++; }
+    for (sent = n, k = 0; sent && k < 100; ) { if (ex(-372, 0, 0, packets, 0)) sent--; else dos(-198, 5, 0, 0), k++; } return stuck = sent;
 }
 void quiet(void) { all(27, 0); all(31, -1); dos(-198, 75, 0, 0); }
 s32 hostread(void *to, u32 n) { return dos(-42, hostfile, (u32)to, n); }

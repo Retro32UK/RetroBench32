@@ -5,7 +5,7 @@
    involved, no file is made and no free space is needed or used. */
 #include "bench.h"
 #include "sys.h"
-struct boot { u32 f[13]; u32 speed; const char *name; u32 hosted; };        /* hosted: started as a program, with file systems in use */
+struct boot { u32 f[13]; u32 speed; const char *name; u32 hosted; int (*all)(int, s32); };        /* hosted: started as a program, with file systems in use */
 struct io { u32 succ, pred; u8 type, pri; char *nm; u32 port; u16 len; u32 device, unit; u16 command; u8 flags; s8 error; u32 actual, length; void *data; u32 offset; u32 more[4]; } __attribute__((packed, aligned(2)));
 static s32 call(u32 sys, int off, u32 d0_, u32 d1_, void *a0_, void *a1_) {
     register u32 d0 __asm__("d0") = d0_; register u32 d1 __asm__("d1") = d1_; register void *a0 __asm__("a0") = a0_; register void *a1 __asm__("a1") = a1_; register void *a2 __asm__("a2") = (void *)(sys + off);
@@ -73,14 +73,29 @@ static void inventory(u32 expansion) {
     /* not by opening them: that takes chip memory for each, and Kickstart 1.3 falls over if there is none left */
     n = call(exec, -498, 0, 0, 0, "disk.resource"); if (n) for (i = 0; i < 4; i++) if (!call(n, -30, i, 0, 0, 0)) known.floppies++;
 }
+/* emulators and PiStorm cards that tell of themselves. One that does not is not found: then it says nothing, rather than something wrong.
+   WinUAE, FS-UAE and Amiberry: a resource, their devices, or the entry for programs at $F0FF60. Copperline: its own cards. Emu68 on a PiStorm: the
+   resource with the Pi's device tree, or counters no Motorola processor has (main.c); the older software for it: a card and a device of its own */
+static int listed(int list, const char *n) { u32 p; int hit = 0; call(exec, -132, 0, 0, 0, 0); for (p = L(exec + list); L(p); p = L(p)) if (L(p + 10) && same(*(char **)(p + 10), n)) hit = 1; call(exec, -138, 0, 0, 0, 0); return hit; }
+static int runson(void) {
+    int i; for (i = 0; i < known.boards; i++) { if (known.board[i].maker == 5192 && known.board[i].product > 1) return ON_COPPERLINE; if (known.board[i].maker == 2011 && known.board[i].product == 107) return ON_PISTORM; }
+    if (resource("devicetree.resource") || listed(350, "pi-scsi.device") || listed(350, "brcm-sdhc.device") || listed(350, "brcm-emmc.device")) return ON_PISTORM;
+    if (resource("uae.resource") || listed(378, "uae.library") || listed(350, "uaehf.device") || listed(350, "uaescsi.device") || *(volatile u16 *)0xf0ff60 == 0xa00e) return ON_UAE; return *(volatile u32 *)0xf0ff60 == 0x4eb900f0 ? ON_COPPERLINE : ON_UNKNOWN;
+}
+static void hostname(void) {       /* more about it: the Pi's model out of its device tree (devicetree.resource: DT_OpenKey, DT_FindProperty, DT_GetPropLen, DT_GetPropValue), the version of UAE */
+    u32 r, p; int i, n = 0; const char *s = 0; char c; if (known.on == ON_PISTORM && (r = call(exec, -498, 0, 0, 0, "devicetree.resource"))) { if ((p = call(r, -6, 0, 0, "/", 0)) && (p = call(r, -24, 0, 0, (void *)p, "model"))) { n = call(r, -36, 0, 0, (void *)p, 0); s = (const char *)call(r, -48, 0, 0, (void *)p, 0); } }
+    else if (known.on == ON_UAE && (r = call(exec, -498, 0, 0, 0, "uae.resource"))) { s = *(const char **)(r + 24); n = 39; if (!s) return; if (s[0] == 'U' && s[4] == 'r') { char *o = say(known.host, "UAE "); s += 13; for (i = 0; i < 12 && ((c = s[i]) == '.' || (c >= '0' && c <= '9')); i++) *o++ = c; *o = 0; return; } }
+    if (s) for (i = 0; i < 39 && i < n && s[i]; i++) known.host[i] = s[i] >= 32 && s[i] < 127 ? s[i] : '-';
+}
 static int isnode(u32 p) { return p > 1024 && !(p & 1); }
 static int disk(const char *n) { for (; *n; n++) { char a = n[0] | 32, b = n[1] ? n[1] | 32 : 0, c = b && n[2] ? n[2] | 32 : 0; if ((a == 's' && b == 'c' && c == 's') || (a == 'i' && b == 'd' && c == 'e') || (a == 'a' && b == 't' && c == 'a') || (a == 'n' && b == 'v' && c == 'm') || (a == 'u' && b == 'a' && c == 'e')) return 1; } return 0; }
 
 static struct { u32 start, blocks, mask; int shift; } where[MAXDRIVES];
+#include "save.c"
 void hd(struct boot *b, u32 sys, const struct io *own) {
     const char *name[8]; char l[90], *o; int n = 0, i, k, unit, write = 0, y, v2 = *(u16 *)(sys + 20) >= 37, aga = (*(volatile u16 *)0xdff07c & 0xff) == 0xf8; u32 node, cache = 0, expansion; u8 *mem, *low = *(u8 **)b + 0x10000; struct io io;
-    exec = sys; mine = own; plane = *(u8 **)b + 0x30000; b->speed = 0; b->name = 0; for (i = 0; i < (int)sizeof known; i++) ((u8 *)&known)[i] = 0;
-    expansion = call(sys, -552, 0, 0, 0, "expansion.library"); inventory(expansion); setio(&tio, 40); if (call(sys, -444, 0, 0, "timer.device", &tio) & 0xff) return;
+    exec = sys; mine = own; saving.all = b->hosted ? b->all : 0; plane = *(u8 **)b + 0x30000; b->speed = 0; b->name = 0; for (i = 0; i < (int)sizeof known; i++) ((u8 *)&known)[i] = 0;
+    expansion = call(sys, -552, 0, 0, 0, "expansion.library"); inventory(expansion); known.on = runson(); hostname(); setio(&tio, 40); if (call(sys, -444, 0, 0, "timer.device", &tio) & 0xff) return;
     /* the partitions the system would start from: whatever is no floppy */
     if (expansion) for (node = L(expansion + 74); isnode(node) && L(node) && known.drives < MAXDRIVES; node = L(node)) {
         struct drive *d = &known.drive[known.drives]; u32 dn = L(node + 16), f, e; u8 *s; int len, dup = 0; if (!isnode(dn)) continue; f = L(dn + 28); if (f < 64 || f > 0x3fffffff) continue; f <<= 2; e = L(f + 8) << 2; s = (u8 *)(L(f + 4) << 2); if (e < 1024 || (u32)s < 1024) continue;

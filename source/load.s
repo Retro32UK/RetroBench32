@@ -64,6 +64,8 @@ _start:	lea	-72(%sp),%sp
 	lea	12(%sp),%sp
 	jsr	-150(%a6)			| SuperState: this stack stays
 	move	#0x2700,%sr
+	move.l	28(%a5),%a1
+	jsr	10(%a1)				| the program notes what the system had (glue.s, capture)
 	move.w	#0x7fff,0xdff09a
 	move.w	#0x007f,0xdff096		| (all but the picture)
 	move.w	#0,0xdff1fc			| later chips: as on the first Amigas

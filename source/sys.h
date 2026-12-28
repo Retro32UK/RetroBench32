@@ -7,5 +7,6 @@ enum { W_NOTASKED, W_DONE, W_PROTECTED, W_UNSURE, W_FAILED, W_NOTHERE };
 struct drive { char name[10], dev[20]; u8 unit, parted, answers, wrote; u32 mb, read, write; };
 struct board { u16 maker; u8 product, type; u32 addr, size; };
 struct mem { u32 lower, upper, free; u16 attr; };
-struct known { struct drive drive[MAXDRIVES]; struct board board[MAXBOARDS]; struct mem mem[MAXMEMS]; u16 drives, boards, mems, floppies, clock, cd32, cdtv, execver, execrev, done; };
+struct known { struct drive drive[MAXDRIVES]; struct board board[MAXBOARDS]; struct mem mem[MAXMEMS]; u16 drives, boards, mems, floppies, clock, cd32, cdtv, execver, execrev, done, on; char host[40]; };
+enum { ON_UNKNOWN, ON_UAE, ON_COPPERLINE, ON_PISTORM };       /* what gave itself away */
 extern struct known known;

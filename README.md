@@ -24,11 +24,13 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 - **TerribleFire, burning**: the TerribleFire logo as a solid, spinning in a real-time fire that feeds on it
 - **Ray tracing and path tracing**: mirrored balls round a boing ball, and a room lit by the light its walls throw back, on every Amiga from the 68000 up
 - **Demo effects**: tunnel, fire, texture mapping, copper plasma, blitter lines, bobs, filled vectors, 3D particles
-- **Sound and film**: 16 voice mixing, MP3, CDXL in 32 colours, HAM6 and HAM8
+- **Sound and film**: 16 voice mixing, MP3 in stereo and in mono at 11 kHz, CDXL in 32 colours, HAM6 and HAM8
 - **Drives**: floppy and every hard drive partition. Reading only, unless you ask for the write test
 - **What is inside**: Kickstart, chips, Zorro cards, memory and drives, in the words of WhichAmiga
 - **Photo page**: one QR code with every result. Scan it and join the world ranking at bench32.retro32.com
 - **Overclocking**: sets the clock of TF360, TF1260 and TF4060 cards, with a warning and a stability test before the speed is yours
+- **Save the results** as a text file on a disk of your own, or on the hard drive
+- **Emulators and PiStorm** are recognised, as far as they give themselves away
 - **A particle demo** with its own music and up to 30 effects
 
 ![The particle effects](pictures/particle-effects.png)
@@ -45,7 +47,7 @@ Unpack [RetroBench32.lha](RetroBench32.lha) on the Amiga and start RetroBench32 
 
 - It takes over the whole Amiga: save your work first. A restart (CTRL and both Amiga keys) is the way back
 - Before that, every file system is asked to write what it still has and then to stop, so that nothing is left half written
-- Drives are only read there, never written to, because they are in use. To measure writing, start from the disk
+- The tests only read drives there, never write to them, because they are in use. The one thing it can write is the text file of SAVE RESULTS TO DISK, and AmigaDOS makes that. To measure writing, start from the disk
 
 ## The photo page and the ranking
 
@@ -56,7 +58,15 @@ The photo page comes up after RUN ALL TESTS, and first under RESULTS. The square
 - scan it with your phone: it opens https://bench32.retro32.com, the world ranking, where you type a name and send it. The results are in the link itself; they are listed only once you have sent them
 - or send the photo to Karl. source/decode.py turns photos into a table
 
-The names of your drives' partitions (up to 6 letters) and the kind of cards are in it, but nothing about you.
+SCORE beside it is the overall score: 40 % 3D, 30 % Dhrystones, 10 % reading memory, 20 % the FPU. A processor without an FPU gets nothing for that part. About 1000 for a 68060 with FPU at 100 MHz. It needs the results of RUN ALL TESTS. The names of your drives' partitions (up to 6 letters) and the kind of cards are in it, but nothing about you.
+
+## Saving the results
+
+SAVE RESULTS TO DISK writes everything that was measured to a text file:
+
+- From the floppy: put in a formatted 880 KB AmigaDOS disk of your own (OFS or FFS). A new file is added in free blocks only, and read back. Nothing is written to a disk that is full, write protected, not validated or odd in any way, nor to the RetroBench32 disk
+- From a hard drive: AmigaDOS makes the file, in the drawer RetroBench32 was started from, if there is enough space
+- No file is ever replaced: they are called RetroBench32-1.txt, -2 and so on
 
 ## Overclocking a TerribleFire card
 
@@ -68,9 +78,9 @@ The names of your drives' partitions (up to 6 letters) and the kind of cards are
 - The speed you choose is set at once, without steps in between, and then tested there for 20 seconds: unpacking, multiplying, dividing, the FPU if there is one, fast and chip memory, all with known results. One wrong bit, or ESC, takes it back to 50 MHz
 - 20 seconds are a start, not a proof. RUN ALL TESTS afterwards is a longer one
 - If it freezes, that speed is too fast: switch off and on. A reset also brings back 50 MHz
-- Hard drives are safe from it: once the menu is there, nothing is written to any drive any more
+- Your drives are safe from it: once the menu is there, nothing is written to a hard drive any more. SAVE RESULTS TO DISK goes back to 50 MHz for as long as it writes to your floppy; started from a hard drive, it does not save at all after overclocking, until the next restart
 
-What was measured before is forgotten, so that results of two speeds are never mixed, and the ranking shows such results as overclocked. The setting is gone after a reset: for your Workbench use cpuspeed from TerribleFire's own tools, https://github.com/terriblefire/tftools, which this follows. It has been tested with an imitation of the cards, not yet on a real one.
+What was measured before is forgotten, so that results of two speeds are never mixed, and the ranking shows such results as overclocked. The setting is gone after a reset: for your Workbench use cpuspeed from TerribleFire's own tools, https://github.com/terriblefire/tftools, which this follows. Real TF1260 cards of both kinds (products 130 and 131) are in the ranking at 100.9 MHz. The TF4060 has only been tested with an imitation of the card.
 
 ## Every test: what it does, why, and what it shows
 
@@ -93,7 +103,7 @@ The base for everything else. No system is running, interrupts are nearly all of
 #### MFLOPS (5 s)
 - **What it does:** Additions and multiplications in the FPU.
 - **Why:** Ray tracers and maths programs lived on the FPU.
-- **What it shows:** Millions of FPU operations a second. Missing without an FPU, as on a 68LC040, 68LC060 or a stock A1200.
+- **What it shows:** Millions of FPU operations a second. The photo page says FAILED without an FPU, as on a 68LC040, 68LC060 or a stock A1200.
 
 #### Chip read (3 s)
 - **What it does:** The processor reads a long piece of chip memory.
@@ -171,7 +181,7 @@ The processor works out a 320 x 200 picture of bytes and then turns it into the 
 #### FPU Mandelbrot (6 s)
 - **What it does:** A zoom into the Mandelbrot set, calculated by the FPU.
 - **Why:** MFLOPS on its own is dry; this is the same FPU doing something to look at.
-- **What it shows:** How much of the FPU's speed arrives in a real loop. Only with an FPU.
+- **What it shows:** How much of the FPU's speed arrives in a real loop. Without an FPU the processor works out every number itself, and it shows: many times slower.
 
 ### Custom chips
 
@@ -218,6 +228,11 @@ What the Blitter, Copper and sprites do. An accelerator helps little here: Amiga
 - **What it does:** Decodes a 128 kbit/s stereo MP3 (44.1 kHz file, played at half that rate). A machine that is fast enough plays 30 seconds of it.
 - **Why:** "Can my Amiga play MP3s?" is one of the first questions about an accelerator.
 - **What it shows:** Above 1 x live it can. "Busy" says how much of the processor that takes: at 47 % the other half is free for other things.
+
+#### Mono MP3 11 kHz, Mono MP3 busy (up to 15 s)
+- **What it does:** Decodes the same MP3 to one channel at 11025 Hz. A machine that is fast enough plays 10 seconds of it.
+- **Why:** It is the least there is to an MP3: only the lowest quarter of the sound is worked out.
+- **What it shows:** Above 1 x live the machine can play an MP3 at all, if not a good one.
 
 #### CDXL films (2 to 7 s each)
 - **What it does:** A film with sound in up to twelve sizes: 32 colours on all, HAM6 on all, HAM8 on AGA. First as fast as it goes, then at a steady 25 or 12.5 pictures a second.
@@ -287,6 +302,10 @@ Everything else, with what the percentages of the loading bar mean, the write te
 ## Thanks
 
 To [TerribleFire](https://github.com/terriblefire) for letting us use the TF tools: the clock of the cards is set as [tftools](https://github.com/terriblefire/tftools) does it.
+
+To the SPAG A team: Mic, James and Jon.
+
+To Andrew Hutchings for [Copperline](https://github.com/CopperlineHQ/copperline), the emulator much of the testing is done in.
 
 ## Licence
 

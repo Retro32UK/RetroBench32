@@ -229,6 +229,24 @@ adds:	move.l	4(%sp),%d1
 	subq.l	#1,%d1
 	bne.w	1b
 	rts
+| divs_(long n): n times 50 divisions, which take longer than reading them from memory does: right even where the processor's cache does not work
+	.balign	16
+	.globl	divs_
+divs_:	move.l	%d2,%a0
+	move.l	4(%sp),%d1
+	move.l	#0x12345678,%d2
+	move.l	%d3,%a1
+	move.w	#0x7fff,%d3
+	.balign	16
+1:	.rept	50
+	move.l	%d2,%d0
+	divu.w	%d3,%d0
+	.endr
+	subq.l	#1,%d1
+	bne.w	1b
+	move.l	%a0,%d2
+	move.l	%a1,%d3
+	rts
 | chipmode(long mode): 68040 and 68060, how the lowest 16 MB are written to. 0xc040: one after the other, 0xc060: by way of the write buffer
 chipmode: move.l	4(%sp),%d0
 	nop

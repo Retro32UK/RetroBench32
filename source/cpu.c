@@ -67,6 +67,14 @@ static int mp3(const u8 *data, u32 size, int first, s8 *left, s8 *right, u32 *sa
     *samples = n; return 1;
 }
 
+/* the least there is to an MP3: one channel at 11025 Hz (lowmp3.py, quarter.h) */
+extern int mad_mono; extern void mad_synth_quarter(struct mad_synth *, struct mad_frame const *);
+static int mp3mono(const u8 *data, u32 size, int first, s8 *out, s8 *none, u32 *samples) {
+    int i, r; const mad_fixed_t *p; (void)none; *samples = 0; if (first) { mad_stream_init(&stream); mad_frame_init(&frame); mad_synth_init(&synth); mad_stream_buffer(&stream, data, size); }
+    mad_mono = 1; r = mad_frame_decode(&frame, &stream); mad_mono = 0; if (r) return MAD_RECOVERABLE(stream.error); mad_synth_quarter(&synth, &frame); p = synth.pcm.samples[0];
+    for (i = synth.pcm.length; i; i--) { s32 a = *p++ >> (MAD_F_FRACBITS - 7); *out++ = a > 127 ? 127 : a < -128 ? -128 : a; } *samples = synth.pcm.length * 4; return 1;
+}
+
 /* --- light: a picture of bytes, 320 x 256, that glows on */
 static void c2pdark(const u8 *src, u8 *dst, u32 plane, u32 pixels, u8 *had) {        /* the same for pictures that are mostly black: what was black and still is costs no chip memory */
     const u32 *s = (const u32 *)src;
@@ -172,4 +180,4 @@ static void poly(u8 *pic, const s16 *p, int n, int col, int sub, const u8 *tex) 
         xl += dl; xr += dr; ul += dul; ur += dur; vl += dvl; vr += dvr; }
 }
 #include "rays.c"
-const struct cpu cpu_set = { c2p, roto, unpack, mix, mp3, glow, splat, warp, fall, chaos, tunnel, fire, tri, land, poly, rayline, pathline, c2pdark };
+const struct cpu cpu_set = { c2p, roto, unpack, mix, mp3, glow, splat, warp, fall, chaos, tunnel, fire, tri, land, poly, rayline, pathline, c2pdark, mp3mono };

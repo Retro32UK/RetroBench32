@@ -10,7 +10,7 @@ struct step { u16 mhz10; u8 phase; };
 static const struct step TFLOW[] = { { 500, 2 }, { 583, 3 }, { 600, 3 }, { 625, 3 }, { 667, 4 }, { 750, 0 }, { 781, 1 }, { 800, 0 }, { 833, 0 }, { 938, 1 }, { 1000, 0 } },
     TFOLD[] = { { 500, 2 }, { 583, 1 }, { 600, 2 }, { 625, 2 }, { 667, 3 }, { 750, 1 }, { 781, 1 }, { 800, 2 }, { 833, 2 }, { 938, 1 }, { 1000, 1 } },
     TFHIGH[] = { { 500 }, { 531 }, { 625 }, { 656 }, { 688 }, { 750 }, { 781 }, { 813 }, { 875 }, { 906 }, { 938 }, { 969 }, { 1000 } }, *STEP;
-static int STEPS, tfproduct, tfold; static volatile u8 *tfcard;        /* the board of any TerribleFire card; the clock can be set if there are STEPS */
+static int STEPS, tfproduct, tfold, everoc; static volatile u8 *tfcard;        /* the board of any TerribleFire card; the clock can be set if there are STEPS */
 #include "b/tficon.h"
 static void tficon(int x, int y) { int i, k; for (i = 0; i < 28; i++) for (k = 0; k < 48; k++) { int c = TFICON[i][k >> 4] >> (30 - (k & 15) * 2) & 3; if (c) box(x + k, y + i, 1, 1, c == 1 ? HOT : c == 2 ? GOLD : 0); } }
 static void tffind(void) {
@@ -78,8 +78,8 @@ static void tfspeed(void) {
         txt(240, 89, "The speed you choose is set at once, and then", SOFT);
         txt(240, 99, "tested for 20 seconds. A mistake, or ESC,", SOFT);
         txt(240, 109, "takes it back to 50 MHz, and so does a reset.", SOFT);
-        txt(240, 124, "Your drives are safe, nothing is written to them", SOFT);
-        txt(240, 134, "from here on.", SOFT);
+        txt(240, 124, "Your hard drives are safe, nothing is written to", SOFT);
+        txt(240, 134, "them from here on.", SOFT);
         o = put(l, "Set now:  "); i = tfnow(); mhzname(o, i); txt(240, 168, l, GOLD); o = put(l, "Measured: "); o = num(o, mhz, 2); put(o, " MHz"); txt(240, 179, l, GOLD); if (say) txt(240, 200, say, INK);
         txt(24, 243, "UP, DOWN: CHOOSE", INK); right(616, 243, "CLICK, FIRE: SET   ESC: MENU", INK);
 #define ROW2(i) (box(16, 53 + (i) * 14 - (STEPS > 11 ? (i) * 3 : 0), 184, 11, (i) == at ? EDGE : PANEL), mhzname(l, i), txt(32, 55 + (i) * 14 - (STEPS > 11 ? (i) * 3 : 0), l, (i) == at ? INK : SOFT))
@@ -87,7 +87,7 @@ static void tfspeed(void) {
         for (;;) { u32 f = frames; while (frames == f) ; e = input(); i = at; if (e & I_UP) at = at ? at - 1 : STEPS - 1; if (e & I_DOWN) at = at == STEPS - 1 ? 0 : at + 1; if (i != at) { int k = i; ROW2(k); ROW2(at); } if (e & (I_GO | I_BACK)) break; }
         if (!(e & I_GO)) break; if (at && !yes) { yes = warned(); continue; }
 set:
-        say = change(at); forget(); at = tfnow(); if (at >= STEPS) at = 0;
+        everoc = 1; unsteady = 0; say = change(at); forget(); at = tfnow(); if (at >= STEPS) at = 0;
         overclocked = tfnow() > 0; look(); nhw = 0; report(); sputs("#O "); sputs(say); sputs("\r\n");
     }
     released();
