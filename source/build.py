@@ -40,7 +40,7 @@ def disk(out, define, assets, song=b''):
             rel.append(d); last = i; i += 4
         else: i += 2
     pay = a + struct.pack('>%dH' % (len(rel) + 1), *rel, 0); pay += bytes(-len(pay) % 512); main = max(end, len(pay)) + 15 & ~15; open('b/pay.in', 'wb').write(pay); sh('b/pack b/pay.in b/pay.out'); packed = open('b/pay.out', 'rb').read(); packed += bytes(-len(packed) % 512); assets += bytes(-len(assets) % 512)
-    d = dict(MAINSIZE=main, MAINLOAD=len(packed), IMAGESIZE=len(a), ASSETSIZE=len(assets), SONGSIZE=len(song), SONGLESS=min(len(song), len(tune) + 11000 + 511 & ~511), CHUNK=11264); size = 0
+    d = dict(MAINSIZE=main, MAINLOAD=len(packed), IMAGESIZE=len(a), ASSETSIZE=len(assets), SONGSIZE=len(song), SONGLESS=min(len(song), len(tune) + 11000 + 511 & ~511), CHUNK=11264); size = 0; d_ = dict(d)
     for n in range(2):        # the second time it knows how long it is
         sh('%sgcc -m68000 -mpcrel %s %s %s -DBOOTLOAD=%d -c load.c -o b/load_c.o && %sgcc -m68000 -mpcrel %s -DLOADER -c libc.c -o b/load_l.o && %sas -m68000 load.s -o b/load_s.o' % (P, F, '' if define else '-DHD', ' '.join('-D%s=%dUL' % q for q in d.items()) + " '-DTITLE=\"%s\"'" % ('RETRO32 PARTICLES' if define else 'RETROBENCH32'), 1024 + size, P, F, P)); raw = []
         for base in (0, 0x01230000): sh('%sld -z noexecstack --no-warn-rwx-segments -Ttext 0x%x -T load.ld -o b/load.elf b/load_s.o b/load_c.o b/load_l.o && %sobjcopy -O binary -j .text b/load.elf b/load.bin' % (P, base, P)); raw.append(open('b/load.bin', 'rb').read())
@@ -52,7 +52,17 @@ def disk(out, define, assets, song=b''):
         s += v
         if s > 0xffffffff: s = (s & 0xffffffff) + 1
     b[4:8] = struct.pack('>I', ~s & 0xffffffff); d = bytes(b) + loader + packed + assets + song; assert len(d) <= 901120, len(d); open(out, 'wb').write(d + bytes(901120 - len(d)))
-    odd = [l for o in ('main', 'hd', 'libc') for l in subprocess.check_output('%sobjdump -d b/%s.o' % (P, o), shell=True, text=True).splitlines() if re.search(r'\t(move|clr|add|sub|cmp|tst|and|or|eor|not|neg)[a-z]*[lw] .*%(sp|fp)@\(-?\d*[13579]\)', l)]; assert not odd, odd      # gcc has been seen to do this: a 68000 stops there
+    if not define:      # the same as a program for the hard drive: one piece of code that needs no relocation, and behind it what the disk holds
+        off, was = 65536, 0
+        while off != was:
+            was = off
+            h = dict(d_, BOOTLOAD=off, HOSTSIZE=off + len(packed) + len(assets) + len(song), CHIPSIZE=262144); D = ' '.join('-D%s=%dUL' % q for q in h.items()) + " -DHOSTED -DHD '-DTITLE=\"RETROBENCH32\"'"
+            sh('%sgcc -m68000 -mpcrel %s %s -c load.c -o b/host_l.o && %sgcc -m68000 -mpcrel %s %s -c host.c -o b/host_h.o && %sas -m68000 --defsym HOSTED=1 load.s -o b/load_s.o' % (P, F, D, P, F, D, P)); raw = []
+            for base in (0, 0x01230000): sh('%sld -z noexecstack --no-warn-rwx-segments -Ttext 0x%x -T load.ld -o b/host.elf b/load_s.o b/host_l.o b/host_h.o b/load_l.o && %sobjcopy -O binary -j .text b/host.elf b/host.bin' % (P, base, P)); raw.append(open('b/host.bin', 'rb').read())
+            assert raw[0] == raw[1], 'an absolute address in the program'; code = raw[0] + bytes(-len(raw[0]) % 4); room = [int(l.split()[0], 16) for l in subprocess.check_output(P + 'nm b/host.elf', shell=True, text=True).splitlines() if l.endswith(' _end')][0] - 0x01230000 + 3 >> 2
+            hunk = struct.pack('>7I', 0x3f3, 0, 1, 0, 0, room, 0x3e9) + struct.pack('>I', len(code) >> 2) + code + struct.pack('>12I', 0x3f2, 0x3f5, 1, *[0] * 9); off = len(hunk)      # an overlay: AmigaDOS stops reading there and leaves the file open for us
+        open(out[:-4], 'wb').write(hunk + packed + assets + song); print('%s: a program of %d' % (out[:-4], off + len(packed) + len(assets) + len(song)))
+    odd = [l for o in ('main', 'hd', 'libc') + (() if define else ('host_l', 'host_h')) for l in subprocess.check_output('%sobjdump -d b/%s.o' % (P, o), shell=True, text=True).splitlines() if re.search(r'\t(move|clr|add|sub|cmp|tst|and|or|eor|not|neg)[a-z]*[lw] .*%(sp|fp)@\(-?\d*[13579]\)', l)]; assert not odd, odd      # gcc has been seen to do this: a 68000 stops there
     os.rename('b/i0.elf', 'b/%s.elf' % out[:-4]); os.rename('b/i0.raw', 'b/%s.raw' % out[:-4]); print('loader', size, 'boot', len(open('b/boot.bin', 'rb').read())); print('%s: program %d, all in all %d, data %d, disk %d' % (out, len(a), main, len(assets), len(d)))
 open('b/pack.in', 'wb').write((open('main.c', 'rb').read() + open('cpu.c', 'rb').read() + open('ext/libmad/layer3.c', 'rb').read())[:32768] + open('b/film.cdxl', 'rb').read()[:16384]); sh('b/pack b/pack.in b/pack.out')
 if not os.path.exists('b/song.mp3'): sh('ffmpeg -loglevel error -y -ss %s -map 0:a -c copy -map_metadata -1 -write_xing 0 -id3v2_version 0 b/song.mp3' % ('30 -t 30.1 -i song.mp3' if os.path.exists('song.mp3') else '0 -t 29.8 -stream_loop 6 -i b/m.mp3'))

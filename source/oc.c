@@ -3,30 +3,33 @@
    What is written, and how, follows cpuspeed and cardcontrol.c of github.com/terriblefire/tftools (S. J. Leary, GPL-2.0): the step is written to 0x48 of the
    card's own board again and again, with interrupts off, until the clock has settled; 0x44 shows what is set. Product 131 (TF360, TF1260) wants a phase in
    the upper half as well. Product 148 (TF4060) has steps of its own and shares its flash memory with a Raspberry Pi, which is kept away meanwhile.
-   Product 130 is a TF1260 with old firmware: cpuspeed only says so and sets nothing, and so do we.
+   Product 130 is a TF1260 or TF360 with the firmware before that. It goes the way of the cpuspeed that came with it (tftools of 17 December 2021): the same
+   two registers, phases of its own in two bits, written once, then 30000 reads of a CIA with interrupts off. Older still, 129: cpuspeed sets nothing there.
    Only while the system is gone: nothing is written to a drive any more then. A reset brings the card back to 50 MHz. */
 struct step { u16 mhz10; u8 phase; };
 static const struct step TFLOW[] = { { 500, 2 }, { 583, 3 }, { 600, 3 }, { 625, 3 }, { 667, 4 }, { 750, 0 }, { 781, 1 }, { 800, 0 }, { 833, 0 }, { 938, 1 }, { 1000, 0 } },
+    TFOLD[] = { { 500, 2 }, { 583, 1 }, { 600, 2 }, { 625, 2 }, { 667, 3 }, { 750, 1 }, { 781, 1 }, { 800, 2 }, { 833, 2 }, { 938, 1 }, { 1000, 1 } },
     TFHIGH[] = { { 500 }, { 531 }, { 625 }, { 656 }, { 688 }, { 750 }, { 781 }, { 813 }, { 875 }, { 906 }, { 938 }, { 969 }, { 1000 } }, *STEP;
 static int STEPS, tfproduct, tfold; static volatile u8 *tfcard;        /* the board of any TerribleFire card; the clock can be set if there are STEPS */
 #include "b/tficon.h"
 static void tficon(int x, int y) { int i, k; for (i = 0; i < 28; i++) for (k = 0; k < 48; k++) { int c = TFICON[i][k >> 4] >> (30 - (k & 15) * 2) & 3; if (c) box(x + k, y + i, 1, 1, c == 1 ? HOT : c == 2 ? GOLD : 0); } }
 static void tffind(void) {
-    int i; tfcard = 0; STEPS = tfold = 0; for (i = 0; i < known.boards; i++) if (known.board[i].maker == 5080) { int p = known.board[i].product; tfproduct = p; tfold = p == 130; tfcard = (volatile u8 *)known.board[i].addr; if (cpukind < 3 || !tfcard || (u32)tfcard >= 0x1000000) continue;
-        if (p == 131) STEP = TFLOW, STEPS = 11; else if (p == 148 && cpukind == 5) STEP = TFHIGH, STEPS = 13; if (STEPS) return; }
+    int i; tfcard = 0; STEPS = tfold = 0; for (i = 0; i < known.boards; i++) if (known.board[i].maker == 5080) { int p = known.board[i].product; tfproduct = p; tfold = p == 129; tfcard = (volatile u8 *)known.board[i].addr; if (cpukind < 3 || !tfcard || (u32)tfcard >= 0x1000000) continue;
+        if (p == 131 || p == 130) STEP = p == 131 ? TFLOW : TFOLD, STEPS = 11; else if (p == 148 && cpukind == 5) STEP = TFHIGH, STEPS = 13; if (STEPS) return; }
 }
 static void flush(void) { if (cpukind > 3) __asm__ volatile("nop\n\t.word 0xf4f8\n\tnop" : : : "memory"); else __asm__ volatile(".word 0x4e7a,0x0002\n\tor.w #0x0808,%%d0\n\t.word 0x4e7b,0x0002" : : : "d0", "cc", "memory"); }        /* cpusha bc; 68030: both caches cleared */
-static int tfnow(void) { flush(); return tfcard[0x44] & (tfproduct == 131 ? 15 : 31); }
+static int tfnow(void) { flush(); return tfcard[0x44] & (tfproduct <= 131 ? 15 : 31); }
 static void ciawait(u32 n) { volatile u8 *a = (volatile u8 *)0xbfe001; while (n--) (void)*a; }          /* 1.4 microseconds each, whatever the processor does */
 static char *mhzname(char *o, int i) { if (i >= STEPS) return put(o, "unknown"); o = num(o, STEP[i].mhz10, 1); return put(o, " MHz"); }
 static void tfset(int step) {
     static const u16 nothing[2] __attribute__((aligned(4))) = { 0x4e73, 0x4e71 }; volatile u8 *r = tfcard + 0x48, *spi = tfcard + 0x54; u32 n = 240000, was; u8 v = step, held = 0; u16 sr; u32 *vbr;
-    if (tfproduct == 131) v |= (STEP[step].phase & 7) << 4; else { held = *spi & 0x7f; *spi = held & ~1; ciawait(14300); }
+    if (tfproduct == 130) v |= (STEP[step].phase & 3) << 4; else if (tfproduct == 131) v |= (STEP[step].phase & 7) << 4; else { held = *spi & 0x7f; *spi = held & ~1; ciawait(14300); }
     __asm__ volatile("move.w %%sr,%0\n\tor.w #0x700,%%sr" : "=d"(sr) : : "cc", "memory"); __asm__ volatile(".word 0x4e7a,0x0801\n\tmove.l %%d0,%0" : "=a"(vbr) : : "d0", "cc");
     was = vbr[2]; vbr[2] = (u32)nothing; flush();         /* a bus error while the clock changes does not matter */
+    if (tfproduct == 130) { *r = v; ciawait(30000); } else
     __asm__ volatile(".balign 16\n1:\tmove.b %2,(%1)\n\tsubq.l #1,%0\n\tbne.s 1b" : "+d"(n) : "a"(r), "d"(v) : "cc", "memory");
     vbr[2] = was; flush(); __asm__ volatile("move.w %0,%%sr" : : "d"(sr) : "cc", "memory");
-    if (tfproduct != 131) { ciawait(71500); *spi = held; }
+    if (tfproduct > 131) { ciawait(71500); *spi = held; }
 }
 /* the stability test: work whose result is known, so that a processor that is only a little wrong is noticed too */
 static u32 sums(void) {
@@ -46,7 +49,7 @@ static void saying(const char *a) { box(240, 200, 384, 9, PANEL); txt(240, 200, 
 static const char *climb(int to) {      /* step by step, each tested before the next */
     int i = tfnow(); char l[60], *o; const char *bad; u32 right_; saying("Testing at the present speed ..."); right_ = sums(); if ((bad = stable(right_, 3))) { tfset(0); return bad; } if (i >= STEPS) i = 0;
     txt(240, 223, "If it freezes it is too fast: switch off and on", SOFT);
-    while (i != to) { i = to > i ? i + 1 : to; if (tfproduct == 131 && (i == 5 || i == 6) && i != to) continue;      /* the card's own speedtest leaves these two out */
+    while (i != to) { i = to > i ? i + 1 : to; if (tfproduct <= 131 && (i == 5 || i == 6) && i != to) continue;      /* the card's own speedtest leaves these two out */
         o = put(l, i == to ? "Stability test at " : "On the way: "); o = mhzname(o, i); put(o, " ..."); saying(l); sputs("#O set "); mhzname(l, i); sputs(l); sputs("\r\n"); { u32 f = frames; while (frames - f < 10) ; }
         tfset(i); if (tfnow() != i) { tfset(0); return "The card did not take it: back to 50 MHz."; } if ((bad = stable(right_, i == to && i ? 20 : 3))) { tfset(0); return bad; } }
     return i ? "STABLE for 20 seconds. Now RUN ALL TESTS." : "Back at 50 MHz.";
@@ -61,8 +64,8 @@ static int warned(void) {       /* a click says yes, ESC no */
     for (;;) { u32 f = frames; while (frames == f) ; e = input(); if (e & (I_GO | I_BACK)) break; } released(); return !(e & I_BACK);
 }
 static void tfupgrade(void) {
-    static const char *const say[] = { "This card reports itself as product 130: a TF1260", "with old firmware. TerribleFire's own speed tool", "says about it:", "", "  Card firmware is out of date. You must upgrade.", "  See tf1260.com for the latest firmware.", "", "Nothing is set on this card, it stays as it is.", "Newer firmware also reads its memory faster." }; int i;
-    header("RetroBench32"); panel(80, 60, 480, 136, "TF1260: FIRMWARE IS OUT OF DATE"); tficon(500, 76); for (i = 0; i < 9; i++) txt(96, 80 + i * 11, say[i], i == 4 || i == 5 ? GOLD : INK); right(544, 183, "CLICK, FIRE, ESC: MENU", GOLD); pagelist(1); released(); sputs("#O old\r\n");
+    static const char *const say[] = { "This card reports itself as product 129: with very", "old firmware. TerribleFire's own speed tool", "says about it:", "", "  Card firmware is out of date. Upgrade.", "", "", "Nothing is set on this card, it stays as it is.", "Newer firmware also reads its memory faster." }; int i;
+    header("RetroBench32"); panel(80, 60, 480, 136, "TERRIBLEFIRE: OLD FIRMWARE"); tficon(500, 76); for (i = 0; i < 9; i++) txt(96, 80 + i * 11, say[i], i == 4 || i == 5 ? GOLD : INK); right(544, 183, "CLICK, FIRE, ESC: MENU", GOLD); pagelist(1); released(); sputs("#O old\r\n");
     for (;;) { u32 f = frames; while (frames == f) ; if (input() & (I_GO | I_BACK)) break; } released();
 }
 static void tfspeed(void) {

@@ -5,7 +5,7 @@
    involved, no file is made and no free space is needed or used. */
 #include "bench.h"
 #include "sys.h"
-struct boot { u32 f[13]; u32 speed; const char *name; };
+struct boot { u32 f[13]; u32 speed; const char *name; u32 hosted; };        /* hosted: started as a program, with file systems in use */
 struct io { u32 succ, pred; u8 type, pri; char *nm; u32 port; u16 len; u32 device, unit; u16 command; u8 flags; s8 error; u32 actual, length; void *data; u32 offset; u32 more[4]; } __attribute__((packed, aligned(2)));
 static s32 call(u32 sys, int off, u32 d0_, u32 d1_, void *a0_, void *a1_) {
     register u32 d0 __asm__("d0") = d0_; register u32 d1 __asm__("d1") = d1_; register void *a0 __asm__("a0") = a0_; register void *a1 __asm__("a1") = a1_; register void *a2 __asm__("a2") = (void *)(sys + off);
@@ -70,7 +70,8 @@ static void inventory(u32 expansion) {
     call(exec, -132, 0, 0, 0, 0); for (n = L(exec + 322); L(n) && known.mems < MAXMEMS; n = L(n), m++, known.mems++) { m->attr = *(u16 *)(n + 14); m->lower = L(n + 20); m->upper = L(n + 24); m->free = L(n + 28); }
     for (n = L(exec + 350); L(n); n = L(n)) if ((p = *(char **)(n + 10))) { if (same(p, "cdtv.device")) known.cdtv = 1; if (same(p, "cd.device")) known.cd32 = 1; } call(exec, -138, 0, 0, 0, 0);
     if (expansion) for (n = 0; (n = call(expansion, -72, 0xffffffff, 0xffffffff, (void *)n, 0)) && known.boards < MAXBOARDS; ) { struct board *b = &known.board[known.boards++]; b->type = *(u8 *)(n + 16); b->product = *(u8 *)(n + 17); b->maker = *(u16 *)(n + 20); b->addr = L(n + 32); b->size = L(n + 36); }
-    for (i = 0; i < 4; i++) { setio(&io, sizeof io); if (!(call(exec, -444, i, 0, "trackdisk.device", &io) & 0xff)) { known.floppies++; call(exec, -450, 0, 0, 0, &io); } }
+    /* not by opening them: that takes chip memory for each, and Kickstart 1.3 falls over if there is none left */
+    n = call(exec, -498, 0, 0, 0, "disk.resource"); if (n) for (i = 0; i < 4; i++) if (!call(n, -30, i, 0, 0, 0)) known.floppies++;
 }
 static int isnode(u32 p) { return p > 1024 && !(p & 1); }
 static int disk(const char *n) { for (; *n; n++) { char a = n[0] | 32, b = n[1] ? n[1] | 32 : 0, c = b && n[2] ? n[2] | 32 : 0; if ((a == 's' && b == 'c' && c == 's') || (a == 'i' && b == 'd' && c == 'e') || (a == 'a' && b == 't' && c == 'a') || (a == 'n' && b == 'v' && c == 'm') || (a == 'u' && b == 'a' && c == 'e')) return 1; } return 0; }
@@ -99,9 +100,9 @@ void hd(struct boot *b, u32 sys, const struct io *own) {
     if (known.drives) {
         mem = (u8 *)(aga ? call(sys, -198, PIECE * 2, 4, 0, 0) : v2 ? call(sys, -198, PIECE * 2, 0x200, 0, 0) : 0); if (!mem) mem = low;       /* controllers with DMA do not reach all memory; those of AGA machines have none */
         if (v2) cache = call(sys, -648, 0x11, 0x11, 0, 0);      /* instruction cache on, as Workbench would have it */
-        screenon(*(u8 **)b); hdsmall(plane, 4, 16, "RETROBENCH32: HARD DRIVES"); hdsmall(plane, 4, 32, "To measure READING only: just wait, or press the left button.");
+        screenon(*(u8 **)b); hdsmall(plane, 4, 16, "RETROBENCH32: HARD DRIVES"); hdsmall(plane, 4, 32, b->hosted ? "Only reading is measured, nothing is written." : "To measure READING only: just wait, or press the left button."); if (b->hosted) hdsmall(plane, 4, 44, "The drives are in use here: start from the disk to measure writing.");
         for (k = i = 0; i < known.drives; i++) k |= known.drive[i].parted;
-        if (k) { u32 t; int held = 0, loose = 0; hdsmall(plane, 4, 44, "To measure WRITING as well: hold the RIGHT button for two seconds.");
+        if (k && !b->hosted) { u32 t; int held = 0, loose = 0; hdsmall(plane, 4, 44, "To measure WRITING as well: hold the RIGHT button for two seconds.");
             hdsmall(plane, 4, 60, "Your files are safe: what is written is exactly what was just read from the"); hdsmall(plane, 4, 70, "same place, and it is checked. No files are made, no free space is needed."); hdsmall(plane, 4, 80, "But do not switch off while it says WRITING.");
             *(volatile u16 *)0xdff034 = 0xff00; t = us(); while (us() - t < 8000000 || (held && loose)) { u32 w = us(); while (us() - w < 50000) ; if (right()) { if (loose && ++held > 36) { write = 1; break; } } else loose = 1, held = 0; if (!(*(volatile u8 *)0xbfe001 & 0x40)) break; } }
         for (i = y = 0; i < known.drives; i++) { struct drive *d = &known.drive[i]; o = say(l, d->parted ? d->name : "(no partition)"); o = say(o, "  "); o = say(o, d->dev); o = say(o, " unit "); o = dec(o, d->unit); hdsmall(plane, 4, 100 + y * 11, l); hdsmall(plane, 50, 100 + y * 11, write && d->parted ? "reading and WRITING" : "reading");

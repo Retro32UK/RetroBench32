@@ -34,7 +34,30 @@ start:	move.l	%a1,%a4				| the disk's IO request
 	bne.s	1b
 bad:	move.w	#0xff0,%d2
 	bra.s	3f
-fail:	move.w	#0xf00,%d2
+fail:	lea	iname(%pc),%a1			| not enough chip memory in one piece: say so, with figures
+	moveq	#0,%d0
+	jsr	-552(%a6)
+	move.l	%d0,%d3
+	beq.s	5f
+	move.l	#0x20002,%d1			| the largest piece
+	jsr	-216(%a6)
+	moveq	#10,%d1
+	lsr.l	%d1,%d0
+	lea	largest+4(%pc),%a0
+	moveq	#3,%d4
+6:	divu	#10,%d0
+	move.l	%d0,%d1
+	swap	%d1
+	add.b	#'0',%d1
+	move.b	%d1,-(%a0)
+	and.l	#0xffff,%d0
+	dbra	%d4,6b
+	move.l	%d3,%a6
+	lea	alert(%pc),%a0
+	moveq	#60,%d1
+	moveq	#0,%d0
+	jsr	-90(%a6)			| DisplayAlert
+5:	move.w	#0xf00,%d2
 3:	move.w	#0x0180,0xdff096
 	move.w	%d2,0xdff180
 	bra.s	3b
@@ -42,4 +65,14 @@ fail:	move.w	#0xf00,%d2
 	bcs.s	4f
 	jsr	-636(%a6)			| CacheClearU
 4:	jmp	0x3000(%a5)			| a4: IO request, a5: chip memory, d6, d7: free memory
+iname:	.asciz	"intuition.library"
+alert:	.byte	0,40,18
+	.asciz	"RetroBench32: NOT ENOUGH CHIP MEMORY"
+	.byte	1,0,40,32
+	.ascii	"256 KB in one piece are needed, the largest is "
+largest: .ascii	"0000"
+	.asciz	" KB"
+	.byte	1,0,40,46
+	.asciz	"Switch off drives that are not needed, then click"
+	.byte	0
 	.balign	4

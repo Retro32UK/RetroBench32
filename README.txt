@@ -1,11 +1,12 @@
-RETROBENCH32  version 1.14
+RETROBENCH32  version 1.15
 ==========================
 Karl @ Retro32, retro32.com                 made with Claude Code
 
 RetroBench32.adf      the whole benchmark, with the particle demo
+RetroBench32.lha      the same as a program for a hard drive, with an icon
 particles.adf         the particle demo with music, on its own disk
 host.mjs              runs a disk in a Copperline web build and times the host
-source/               everything needed to build both disks
+source/               everything needed to build all of it
 
 Both disks boot by themselves on a PAL Amiga with 1 MB, Kickstart 1.3 or
 newer, from the A500 to accelerated AGA machines. They use a 68020 or better,
@@ -14,6 +15,24 @@ tests. The floppy is never written to, and hard drives only if you ask for it: s
 HARD DRIVES below.
 On an NTSC Amiga everything runs too, but the bottom lines of the pages are cut
 off.
+
+IF THE HARD DRIVE STARTS INSTEAD: a disk in DF1: comes after the hard drive. With
+Kickstart 2.0 or newer, hold both mouse buttons while switching on, then choose
+Boot Options, DF1, Use, Boot. This has to be done each time, and changes nothing
+on the hard drive.
+
+FROM A HARD DRIVE: unpack RetroBench32.lha on the Amiga and start RetroBench32
+with its icon, or in the Shell ("RetroBench32 now" does not ask). It needs about
+900 KB of free memory, 256 KB of it chip memory in one piece. It is the same
+benchmark, with these differences:
+  - It takes over the whole Amiga: save your work first. A restart (CTRL and both
+    Amiga keys) is the way back
+  - Before it takes over, every file system is asked to write what it still has
+    and then to stop, so that nothing is left half written
+  - Drives are only read, never written to. To measure writing, start from the disk
+  - The floppy is not measured
+For figures to compare with others, the disk is the better way: a Workbench with
+many extras can leave slower memory for the program ("Program at" in the menu).
 
 LOADING takes about half a minute from a real drive. A bar that particles fly
 to, a percentage and a line of text say how far it is:
@@ -29,8 +48,9 @@ to, a percentage and a line of text say how far it is:
 If it stops, the screen says at how many per cent and why: how much memory was
 missing, the track and side that could not be read, or the number of the
 processor's fault and where. A picture of that is all that is needed to look
-into it. Before the bar is there: a red screen means no chip memory, a yellow one
-that the disk could not be read at all.
+into it. Before the bar is there: a red message or screen means too little chip
+memory in one piece, a yellow screen that the disk could not be read at all. Each
+floppy drive takes some chip memory: switch off those you do not need.
 
 EVERY TEST: WHAT IT DOES, WHY, AND WHAT IT SHOWS
 Times are seconds on the screen, without preparing. More is better in every
@@ -354,12 +374,13 @@ The names of your drives' partitions (up to 6 letters) and the kind of cards are
 in it, but nothing about you.
 
 PROCESSOR SPEED (OVERCLOCK) is in the menu if a TerribleFire card whose clock can
-be set is there: TF360 and TF1260 (product 131), 50 to 100 MHz in 11 steps, and
-TF4060 (product 148), 50 to 100 MHz in 13 steps. The TerribleFire flame beside
+be set is there: TF360 and TF1260 (products 130 and 131), 50 to 100 MHz in 11
+steps (50, 58.3, 60, 62.5, 66.7, 75, 78.1, 80, 83.3, 93.8 and 100), and TF4060
+(product 148), 50 to 100 MHz in 13 steps. The TerribleFire flame beside
 "THIS AMIGA" appears for every TerribleFire card that announces itself.
-A TF1260 that reports itself as product 130 has old firmware. TerribleFire's own
-speed tool asks for an upgrade there and sets nothing, and this disk does the
-same: see tf1260.com for the firmware.
+Product 130 is a card with the firmware of 2021. Newer versions of cpuspeed only
+ask for an upgrade there; this disk sets its clock as the cpuspeed of December
+2021 does, which was made for it. Cards older than that (129) are left alone.
   - WE ARE NOT RESPONSIBLE FOR A "TERRIBLE FIRE" ON YOUR TERRIBLEFIRE CARD. Make
     sure that you have enough cooling and that you know what you are doing. The
     disk asks you to confirm this before it sets anything above 50 MHz

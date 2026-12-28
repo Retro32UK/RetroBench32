@@ -8,6 +8,43 @@
 	.endm
 	.text
 	.globl	_start,unpack_,frame_
+	.ifdef	HOSTED
+	.globl	lib,swallow,overlay
+	bra.w	5f
+overlay: .long	0xabcd,0,0,0,0			| LoadSeg leaves the open file in the second one, as for a program with overlays; UnLoadSeg closes it
+5:	movem.l	%d2-%d7/%a2-%a6,-(%sp)		| a program: d0, a0 are what was typed behind its name
+	move.l	4.w,%a6
+	move.l	%d0,-(%sp)
+	move.l	%a0,-(%sp)
+	move.l	%a6,-(%sp)
+	bsr	host
+	lea	12(%sp),%sp
+	tst.l	%d0
+	bne.s	1f
+	movem.l	(%sp)+,%d2-%d7/%a2-%a6
+	moveq	#0,%d0
+	rts
+1:	move.l	%d0,%a0
+	move.l	(%a0)+,%a5
+	move.l	(%a0)+,%a4
+	move.l	(%a0)+,%d6
+	move.l	(%a0)+,%d7
+	move.l	4.w,%a6
+	bra.s	_start
+lib:	movem.l	%d2-%d3/%a2-%a3/%a6,-(%sp)
+	move.l	24(%sp),%a6
+	move.l	28(%sp),%d0
+	lea	(%a6,%d0.l),%a0
+	move.l	32(%sp),%a1
+	pea	9f(%pc)
+	move.l	%a0,-(%sp)			| rts goes there
+	movem.l	(%a1),%d0-%d3/%a0-%a3
+	rts
+9:	movem.l	(%sp)+,%d2-%d3/%a2-%a3/%a6
+	rts
+swallow: moveq	#0,%d0				| no input event gets past this
+	rts
+	.endif
 _start:	lea	-72(%sp),%sp
 	move.l	%sp,%a0
 	moveq	#17,%d0

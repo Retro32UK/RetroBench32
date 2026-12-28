@@ -13,6 +13,7 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 | File | What it is |
 |---|---|
 | [RetroBench32.adf](RetroBench32.adf) | the whole benchmark, with the particle demo |
+| [RetroBench32.lha](RetroBench32.lha) | the same benchmark as a program for your hard drive, with an icon |
 | [particles.adf](particles.adf) | just the particle demo and its music |
 | [RetroBench32.zip](RetroBench32.zip) | both disks, the README and the source |
 
@@ -34,6 +35,18 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 
 ![The photo page](pictures/photo-page.png)
 
+## Starting the disk from DF1
+
+A disk in DF1: comes after the hard drive, so the Amiga starts from the hard drive instead. With Kickstart 2.0 or newer, hold both mouse buttons while switching on, then choose **Boot Options**, **DF1**, **Use**, **Boot**. This has to be done each time, and changes nothing on the hard drive.
+
+## From a hard drive
+
+Unpack [RetroBench32.lha](RetroBench32.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
+
+- It takes over the whole Amiga: save your work first. A restart (CTRL and both Amiga keys) is the way back
+- Before that, every file system is asked to write what it still has and then to stop, so that nothing is left half written
+- Drives are only read there, never written to, because they are in use. To measure writing, start from the disk
+
 ## The photo page and the ranking
 
 ![The photo page](pictures/photo-page.png)
@@ -49,7 +62,7 @@ The names of your drives' partitions (up to 6 letters) and the kind of cards are
 
 ![Warning, stability test and the flame in the menu](pictures/overclock.png)
 
-**Processor speed (overclock)** is in the menu if a TerribleFire card whose clock can be set is there: TF360 and TF1260 (product 131), 50 to 100 MHz in 11 steps, and TF4060 (product 148), 50 to 100 MHz in 13 steps. The TerribleFire flame beside "THIS AMIGA" appears for every TerribleFire card that announces itself. A TF1260 that reports itself as product 130 has old firmware. TerribleFire's own speed tool asks for an upgrade there and sets nothing, and this disk does the same: see tf1260.com for the firmware.
+**Processor speed (overclock)** is in the menu if a TerribleFire card whose clock can be set is there: TF360 and TF1260 (products 130 and 131), 50 to 100 MHz in 11 steps (50, 58.3, 60, 62.5, 66.7, 75, 78.1, 80, 83.3, 93.8 and 100), and TF4060 (product 148), 50 to 100 MHz in 13 steps. The TerribleFire flame beside "THIS AMIGA" appears for every TerribleFire card that announces itself. Product 130 is a card with the firmware of 2021. Newer versions of cpuspeed only ask for an upgrade there; this disk sets its clock as the cpuspeed of December 2021 does, which was made for it. Cards older than that (129) are left alone.
 
 - **We are not responsible for a "Terrible Fire" on your TerribleFire card.** Make sure that you have enough cooling and that you know what you are doing. The disk asks you to confirm this before it sets anything above 50 MHz
 - There is a stability test before the speed is yours. First 3 seconds at the present speed, then 3 seconds at every step on the way up, then 20 seconds at the speed you chose: unpacking, multiplying, dividing, the FPU if there is one, fast and chip memory, all with known results. One wrong bit, or ESC, takes it back to 50 MHz

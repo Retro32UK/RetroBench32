@@ -7,7 +7,7 @@ typedef unsigned char u8; typedef signed char s8; typedef unsigned short u16; ty
 #include "bar.h"
 #define W16(r) (*(volatile u16 *)(0xdff000 + (r)))
 #define W32(r) (*(volatile u32 *)(0xdff000 + (r)))
-struct boot { u8 *chip, *assets, *fast; u32 fastsize, attn, loadlines, loadbytes; u8 *main; u32 songsize, freechip, freefast, chipok; u8 *song; u32 hdspeed; const char *hdname; };
+struct boot { u8 *chip, *assets, *fast; u32 fastsize, attn, loadlines, loadbytes; u8 *main; u32 songsize, freechip, freefast, chipok; u8 *song; u32 hdspeed; const char *hdname; u32 hosted; };
 struct io { u32 succ, pred; u8 type, pri; char *nm; u32 port; u16 len; u32 device, unit; u16 command; u8 flags; s8 error; u32 actual, length; void *data; u32 offset; } __attribute__((packed, aligned(2)));
 struct server { u32 succ, pred; u8 type, pri; const char *name; void *data; void *code; } __attribute__((packed, aligned(2)));
 extern void unpack_(const u8 *from, u8 *to); extern void frame_(void);
@@ -61,6 +61,10 @@ static u32 largest(u32 kind) { return call(-216, 0, kind | 0x20000, 0, 0); }
 static u8 *want(u32 bytes, const char *t) { u32 p = call(-198, bytes + 16, 0x10000, 0, 0); char l[60], *o; if (p) return (u8 *)((p + 7) & ~7UL); o = barnum(l, (bytes + 1023) >> 10); o = barput(o, " KB NEEDED, LARGEST PIECE "); o = barnum(o, largest(0) >> 10); barput(o, " KB"); stop(t, l); return 0; }
 static u32 total, had;
 #define SECOND 0x38200         /* two pieces of chip memory in turn: the drive fills one while the other is copied */
+#ifdef HOSTED
+extern s32 hostread(void *to, u32 n); extern void hostclose(void), quiet(void);
+static void fetch(u8 *to, u32 from, u32 n) { while (n) { u32 i, k = n < CHUNK ? n : CHUNK, *a = (u32 *)bt->chip, *b = (u32 *)to; if (hostread(bt->chip, k) != k) stop("THE FILE CANNOT BE READ", "PLEASE RESTART"); for (i = k >> 2; i; i--) *b++ = *a++; to += k; n -= k; had += k; { int p = 1 + had * 88 / total; if (p != percent) stage(p, 0); } } }
+#else
 static void ask(u8 *buf, u32 from, u32 n) { disk->command = 2; disk->flags = 0; disk->length = n; disk->data = buf; disk->offset = from; call(-462, 0, 0, 0, disk); }
 static void fetch(u8 *to, u32 from, u32 n) {        /* by way of chip memory: older Kickstarts load nowhere else */
     int w = 0; u32 k = n < CHUNK ? n : CHUNK; ask(bt->chip, from, k);
@@ -70,6 +74,7 @@ static void fetch(u8 *to, u32 from, u32 n) {        /* by way of chip memory: ol
         n -= k; from += k; more = n < CHUNK ? n : CHUNK; w ^= 1; if (more) ask(bt->chip + (w ? SECOND : 0), from, more);
         for (i = k >> 2; i; i--) *b++ = *a++; to += k; had += k; k = more; { int p = 1 + had * 88 / total; if (p != percent) stage(p, 0); } }
 }
+#endif
 static u32 lines(void) { u32 a = *(volatile u8 *)0xbfea01, b = *(volatile u8 *)0xbfe901, c = *(volatile u8 *)0xbfe801; return a << 16 | b << 8 | c; }
 void load(struct boot *b, u32 sys, struct io *own) {
     u32 n, at = BOOTLOAD, t; bt = b; exec = sys; disk = own; plane = b->chip + BARPLANE; seed = 4711; pool = b->attn & 2 ? POOL : 24; sparks = b->attn & 2 ? 10 : 3; screen(); stage(0, "LOOKING FOR MEMORY");
@@ -81,11 +86,19 @@ void load(struct boot *b, u32 sys, struct io *own) {
     stage(1, "LOADING THE PROGRAM"); fetch(b->chip + 0x5800, at, MAINLOAD); at += MAINLOAD;
     stage(percent, "UNPACKING THE PROGRAM"); unpack_(b->chip + 0x5800, b->main);
     stage(percent, "LOADING THE DATA"); t = lines(); fetch(b->assets, at, ASSETSIZE); at += ASSETSIZE; b->loadlines = (lines() - t) & 0xffffff; b->loadbytes = ASSETSIZE;     /* long enough to time the drive */
-    if (b->songsize) { stage(percent, "LOADING THE MUSIC"); fetch(b->song, at, b->songsize); } disk->command = 9; disk->length = 0; call(-456, 0, 0, 0, disk);
+    if (b->songsize) { stage(percent, "LOADING THE MUSIC"); fetch(b->song, at, b->songsize); } 
+#ifdef HOSTED
+    b->loadlines = 0; b->hosted = 1; hostclose();
+#else
+    disk->command = 9; disk->length = 0; call(-456, 0, 0, 0, disk);
+#endif
     stage(90, "PREPARING THE PROGRAM"); { u8 *p = b->main; u16 *r = (u16 *)(p + IMAGESIZE); u16 d; while ((d = *r++)) { p += d; if (d != 0xfffe) *(u32 *)p += (u32)b->main; } { u32 *z = (u32 *)(b->main + IMAGESIZE); for (n = (MAINSIZE - IMAGESIZE) / 4; n; n--) *z++ = 0; } }
     if (*(u16 *)(sys + 20) >= 37) call(-636, 0, 0, 0, 0);
 #ifdef HD
     stage(92, "LOOKING AT CARDS AND DRIVES"); for (n = shown; (u16)(shown - n) < 2; ) ; still = 1; ((void (*)(struct boot *, u32, struct io *))(b->main + 4))(b, sys, own); W32(0x80) = (u32)b->chip + BARCOP; still = 0;
+#endif
+#ifdef HOSTED
+    stage(93, "THE DRIVES FINISH WRITING"); quiet();
 #endif
     stage(94, "SWITCHING THE SYSTEM OFF"); for (n = shown; (u16)(shown - n) < 12; ) ; call(-174, 5, 0, 0, &server); gone = 1; stage(94, 0);
 }
