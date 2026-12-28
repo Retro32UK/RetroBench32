@@ -78,8 +78,8 @@ void load(struct boot *b, u32 sys, struct io *own) {
     for (n = SONGSIZE; n; n = n == SONGLESS ? 0 : SONGLESS) if ((t = call(-198, n + 8, 0x10000, 0, 0))) { b->song = (u8 *)((t + 7) & ~7UL); break; } b->songsize = n;       /* 30 seconds of music, or only the tune and how it begins, or none */
     for (n = 2097152; n >= 65536; n >>= 1) if ((t = call(-198, n, 4, 0, 0))) { b->fast = (u8 *)t; b->fastsize = n; break; }      /* memory that is not chip memory, if there is any */
     total = MAINLOAD + ASSETSIZE + b->songsize;
-    stage(1, "LOADING THE PROGRAM"); fetch(b->chip + 0x8000, at, MAINLOAD); at += MAINLOAD;
-    stage(percent, "UNPACKING THE PROGRAM"); unpack_(b->chip + 0x8000, b->main);
+    stage(1, "LOADING THE PROGRAM"); fetch(b->chip + 0x5800, at, MAINLOAD); at += MAINLOAD;
+    stage(percent, "UNPACKING THE PROGRAM"); unpack_(b->chip + 0x5800, b->main);
     stage(percent, "LOADING THE DATA"); t = lines(); fetch(b->assets, at, ASSETSIZE); at += ASSETSIZE; b->loadlines = (lines() - t) & 0xffffff; b->loadbytes = ASSETSIZE;     /* long enough to time the drive */
     if (b->songsize) { stage(percent, "LOADING THE MUSIC"); fetch(b->song, at, b->songsize); } disk->command = 9; disk->length = 0; call(-456, 0, 0, 0, disk);
     stage(90, "PREPARING THE PROGRAM"); { u8 *p = b->main; u16 *r = (u16 *)(p + IMAGESIZE); u16 d; while ((d = *r++)) { p += d; if (d != 0xfffe) *(u32 *)p += (u32)b->main; } { u32 *z = (u32 *)(b->main + IMAGESIZE); for (n = (MAINSIZE - IMAGESIZE) / 4; n; n--) *z++ = 0; } }

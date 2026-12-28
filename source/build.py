@@ -7,6 +7,7 @@ def sh(c):
 if not os.path.exists('b/logos.h'): sh('python3 logos.py')
 if not os.path.exists('b/film.cdxl'): sh('python3 assets.py')
 sh('python3 boards.py'); sh('python3 models.py')
+if not os.path.exists('b/flame3d.h'): sh('python3 flame3d.py')
 if not os.path.exists('ref.h'): open('ref.h', 'w').write('')
 sh('python3 lofi.py')
 import math; open('b/sin.h', 'w').write(','.join(str(round(32767 * math.sin(2 * math.pi * i / 1024))) for i in range(1280)))
@@ -44,7 +45,7 @@ def disk(out, define, assets, song=b''):
         sh('%sgcc -m68000 -mpcrel %s %s %s -DBOOTLOAD=%d -c load.c -o b/load_c.o && %sgcc -m68000 -mpcrel %s -DLOADER -c libc.c -o b/load_l.o && %sas -m68000 load.s -o b/load_s.o' % (P, F, '' if define else '-DHD', ' '.join('-D%s=%dUL' % q for q in d.items()) + " '-DTITLE=\"%s\"'" % ('RETRO32 PARTICLES' if define else 'RETROBENCH32'), 1024 + size, P, F, P)); raw = []
         for base in (0, 0x01230000): sh('%sld -z noexecstack --no-warn-rwx-segments -Ttext 0x%x -T load.ld -o b/load.elf b/load_s.o b/load_c.o b/load_l.o && %sobjcopy -O binary -j .text b/load.elf b/load.bin' % (P, base, P)); raw.append(open('b/load.bin', 'rb').read())
         assert raw[0] == raw[1], 'an absolute address in the loader'; loader = raw[0] + bytes(-len(raw[0]) % 512); size = len(loader)
-    top = [int(l.split()[0], 16) for l in subprocess.check_output(P + 'nm b/load.elf', shell=True, text=True).splitlines() if l.endswith(' _end')][0] - 0x01230000; assert top <= 0x5000 and len(packed) <= 0x30200, (top, len(packed))
+    top = [int(l.split()[0], 16) for l in subprocess.check_output(P + 'nm b/load.elf', shell=True, text=True).splitlines() if l.endswith(' _end')][0] - 0x01230000; print('packed %d of %d' % (len(packed), 0x32a00)); assert top <= 0x2800 and len(packed) <= 0x32a00, (top, len(packed))
     sh('%sas -m68000 --defsym CHIPSIZE=262144 --defsym LOADSIZE=%d boot.s -o b/boot.o && %sobjcopy -O binary -j .text b/boot.o b/boot.bin' % (P, size, P))
     b = bytearray(open('b/boot.bin', 'rb').read()); assert len(b) <= 1024, len(b); b += bytes(1024 - len(b)); s = 0
     for (v,) in struct.iter_unpack('>I', b):
@@ -57,7 +58,7 @@ open('b/pack.in', 'wb').write((open('main.c', 'rb').read() + open('cpu.c', 'rb')
 if not os.path.exists('b/song.mp3'): sh('ffmpeg -loglevel error -y -ss %s -map 0:a -c copy -map_metadata -1 -write_xing 0 -id3v2_version 0 b/song.mp3' % ('30 -t 30.1 -i song.mp3' if os.path.exists('song.mp3') else '0 -t 29.8 -stream_loop 6 -i b/m.mp3'))
 tune = open('b/lofi.bin', 'rb').read()      # the instruments of the demo's music
 song = tune + open('b/song.mp3', 'rb').read() + bytes(16); song += bytes(-len(song) % 512)
-parts = [open('b/film.cdxl', 'rb').read(), open('b/pack.out', 'rb').read()]; at = 8 * len(parts); head = body = b''
+parts = [open('b/film.cdxl', 'rb').read(), open('b/pack.out', 'rb').read(), open('b/logos.lz', 'rb').read()]; at = 8 * len(parts); head = body = b''
 for p in parts: head += struct.pack('>II', at, len(p)); q = p + bytes(-len(p) % 4); body += q; at += len(q)
 disk('RetroBench32.adf', '', head + body, song)
 tune += bytes(-len(tune) % 512); disk('particles.adf', '-DPARTDEMO', bytes(512), tune)

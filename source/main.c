@@ -18,13 +18,13 @@ struct boot { u8 *chip; u8 *assets; u8 *fast; u32 fastsize; u32 attn; u32 loadli
 /* memory that is only written to for a while: by way of the write buffer, as the libraries of the 68040 and 68060 do it */
 #define BUFFERED(x) do { if (bt->chipok) chipmode(0xc060); x; if (bt->chipok) chipmode(0xc040); } while (0)
 struct asset { u32 off, size; };
-enum { A_FILM, A_PACK, A_COUNT };
+enum { A_FILM, A_PACK, A_LOGOS, A_COUNT };
 extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern int catch_fpu(void); extern void idle(void); extern u32 pcr(void); extern u32 chipread(const void *, u32 longs); extern void bcopy32(const void *, void *, u32 blocks); extern u8 _image[];
 #define TICKS_PAL 709379UL
 #define TW 80
 #define TH 128
 #define COPSIZE 2048
-#define VERSION "1.12"
+#define VERSION "1.13"
 #define WORK 0x4000
 #define WORKSIZE 0x28000
 #define EXTRA (WORK + WORKSIZE)       /* 80 KB more */
@@ -349,6 +349,7 @@ static void t_idle(void) { u32 v; section("NOTHING AT ALL"); screen(0, 0, 0, 0, 
 #define REF3D { 147, 124, 103, 125, 52 }
 #include "three.c"
 #include "scene3d.c"
+#include "burn.c"
 #include "trace.c"
 
 /* ===== particles ===== */

@@ -1551,6 +1551,8 @@ manuf_tab	tabinit
 		board	  001,"TF534",			MSG_EXP_RAM
 		board	  129,"TF534",			MSG_EXP_TURBOIDE
 		board	  130,"TF1260",			MSG_EXP_TURBO
+		board	  131,"TF1260 or TF360",	MSG_EXP_TURBO	; added for RetroBench32
+		board	  148,"TF4060",			MSG_EXP_TURBO	; added for RetroBench32
 		endmf	05080
 
 		manuf	05090,"iRIX Labs"		; http://irixlabs.com/

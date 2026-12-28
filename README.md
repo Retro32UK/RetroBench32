@@ -4,6 +4,8 @@ Another Amiga benchmark app, but with added particle effects and a demo mode. En
 
 ![Loading bar, ray tracing, path tracing and RetroBench3D](pictures/preview.png)
 
+![TerribleFire's logo, spinning and on fire](pictures/terriblefire.png)
+
 A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from the A500 to accelerated AGA machines. Works on real machines and in emulators.
 
 ## Download
@@ -18,16 +20,260 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 
 - **Processor and memory**: clock, Dhrystones and MIPS that can be compared with SysInfo 4.4, FPU, chip, fast and Kickstart memory
 - **RetroBench3D**: a flight round a textured 3D logo, a steam train and a sinking liner, shaded and environment mapped rings, a voxel landscape, and a score (a stock A1200 is 100)
+- **TerribleFire, burning**: the TerribleFire logo as a solid, spinning in a real-time fire that feeds on it
 - **Ray tracing and path tracing**: mirrored balls round a boing ball, and a room lit by the light its walls throw back, on every Amiga from the 68000 up
 - **Demo effects**: tunnel, fire, texture mapping, copper plasma, blitter lines, bobs, filled vectors, 3D particles
 - **Sound and film**: 16 voice mixing, MP3, CDXL in 32 colours, HAM6 and HAM8
 - **Drives**: floppy and every hard drive partition. Reading only, unless you ask for the write test
 - **What is inside**: Kickstart, chips, Zorro cards, memory and drives, in the words of WhichAmiga
-- **A particle demo** with its own music and up to 29 effects
+- **Photo page**: one QR code with every result. Scan it and join the world ranking at bench32.retro32.com
+- **Overclocking**: sets the clock of TF360, TF1260 and TF4060 cards, with a warning and a stability test before the speed is yours
+- **A particle demo** with its own music and up to 30 effects
 
 ![The particle effects](pictures/particle-effects.png)
 
+![The photo page](pictures/photo-page.png)
+
+## The photo page and the ranking
+
+![The photo page](pictures/photo-page.png)
+
+The photo page comes up after RUN ALL TESTS, and first under RESULTS. The square is a QR code with every result, the processor, Kickstart, chips, memory, cards and drives. One photo of it is all that is needed:
+
+- scan it with your phone: it opens https://bench32.retro32.com, the world ranking, where you type a name and send it. The results are in the link itself; they are listed only once you have sent them
+- or send the photo to Karl. source/decode.py turns photos into a table
+
+The names of your drives' partitions (up to 6 letters) and the kind of cards are in it, but nothing about you.
+
+## Overclocking a TerribleFire card
+
+![Warning, stability test and the flame in the menu](pictures/overclock.png)
+
+**Processor speed (overclock)** is in the menu if a TerribleFire card whose clock can be set is there: TF360 and TF1260 (product 131), 50 to 100 MHz in 11 steps, and TF4060 (product 148), 50 to 100 MHz in 13 steps. The TerribleFire flame beside "THIS AMIGA" appears for every TerribleFire card that announces itself.
+
+- **We are not responsible for a "Terrible Fire" on your TerribleFire card.** Make sure that you have enough cooling and that you know what you are doing. The disk asks you to confirm this before it sets anything above 50 MHz
+- There is a stability test before the speed is yours. First 3 seconds at the present speed, then 3 seconds at every step on the way up, then 20 seconds at the speed you chose: unpacking, multiplying, dividing, the FPU if there is one, fast and chip memory, all with known results. One wrong bit, or ESC, takes it back to 50 MHz
+- 20 seconds are a start, not a proof. RUN ALL TESTS afterwards is a longer one
+- If it freezes, that step is too fast: switch off and on. A reset also brings back 50 MHz
+- Hard drives are safe from it: once the menu is there, nothing is written to any drive any more
+
+What was measured before is forgotten, so that results of two speeds are never mixed, and the ranking shows such results as overclocked. The setting is gone after a reset: for your Workbench use cpuspeed from TerribleFire's own tools, https://github.com/terriblefire/tftools, which this follows. It has been tested with an imitation of the cards, not yet on a real one.
+
+## Every test: what it does, why, and what it shows
+
+Times are seconds on the screen, without preparing. More is better in every test but "Fast memory, random" and "MP3 busy".
+
+### Processor and memory
+
+The base for everything else. No system is running, interrupts are nearly all off, and times come from the Amiga's own timer chip.
+
+#### Clock (MHz) (1/4 s)
+- **What it does:** Counts how many plain additions the processor gets through.
+- **Why:** Boards are sold by their clock, and it is the first thing that is wrong if a jumper or a crystal is.
+- **What it shows:** The clock the processor really runs at. It is worked out again every time the disk starts, and after changing the speed of a TerribleFire card.
+
+#### Dhrystones and MIPS (5 s)
+- **What it does:** The mix of instructions that SysInfo 4.4 uses: copying, comparing, calling, dividing whole numbers.
+- **Why:** Every Amiga owner knows these two figures, and this makes them comparable with 30 years of SysInfo screenshots.
+- **What it shows:** General processor speed. It mostly fits into the cache of a 68040 or 68060, so it flatters a fast processor with slow memory: look at the memory figures as well. MIPS is the same measurement divided by 958.
+
+#### MFLOPS (5 s)
+- **What it does:** Additions and multiplications in the FPU.
+- **Why:** Ray tracers and maths programs lived on the FPU.
+- **What it shows:** Millions of FPU operations a second. Missing without an FPU, as on a 68LC040, 68LC060 or a stock A1200.
+
+#### Chip read (3 s)
+- **What it does:** The processor reads a long piece of chip memory.
+- **Why:** Pictures and sound have to be in chip memory, and the processor shares it with the custom chips.
+- **What it shows:** The width of the door between processor and chipset. A stock AGA machine is far ahead of an A500 here, and an accelerator cannot make it much wider.
+
+#### Copy chip-chip, fast-chip, fast-fast (3 s each)
+- **What it does:** Copies blocks from one kind of memory to the other.
+- **Why:** Fast to chip is what every game and demo does that draws in fast memory and then shows the result.
+- **What it shows:** If fast to chip is low, 3D on that machine is held back by this and not by its processor. With trapdoor memory (A500) the names say slow instead of fast.
+
+#### Fast read, Fast write (3 s each)
+- **What it does:** Reads and writes long pieces of fast memory, longer than any cache.
+- **Why:** This is the memory your accelerator brought, and boards with the same processor differ a lot.
+- **What it shows:** How well the board is made. Writing and reading can be very different.
+
+#### Fast memory, random (2 s)
+- **What it does:** Follows a chain of pointers through 64 KB in an order that no cache or burst can guess.
+- **Why:** Real programs jump about in memory; long reads hide that.
+- **What it shows:** The wait for one single value in nanoseconds. Less is better: the only figure in this group where that is so.
+
+#### Data cache read (2 s)
+- **What it does:** Reads the same few bytes again and again (68020 or better).
+- **Why:** Shows whether the cache is switched on and working.
+- **What it shows:** On a 68030 or better it should be well above Fast read. If it is the same, the cache does not work on that memory. A 68020 has no data cache.
+
+#### Kickstart ROM read (2 s)
+- **What it does:** Reads the Kickstart.
+- **Why:** The system spends much of its time in there.
+- **What it shows:** If it is as slow as chip memory, Kickstart runs from the ROM chips. If it is as fast as fast memory, the board has copied it there.
+
+#### Unpack (5 s)
+- **What it does:** Unpacks LZ data into memory.
+- **Why:** Nearly every game and demo is crunched, so this is a part of every loading time.
+- **What it shows:** KB a second coming out. A good all-round figure: small steps, many decisions, much memory.
+
+### Drives
+
+Drives are only read, unless you ask for the write test. See Hard drives below.
+
+#### Floppy, sequential (while loading)
+- **What it does:** Times the tracks of this disk as they are loaded.
+- **Why:** A tired drive or a Gotek shows here first.
+- **What it shows:** A real drive that is well gives about the same figure on every Amiga. A Gotek or an emulator can differ.
+
+#### Hard disk read (1 s a partition)
+- **What it does:** Reads every partition 64 KB at a time.
+- **Why:** Loading times, and whether a CompactFlash or SCSI card gives what it promises.
+- **What it shows:** The fastest partition goes into the results, all of them are on the drives page.
+
+### Doom and demo pictures
+
+The processor works out a 320 x 200 picture of bytes and then turns it into the Amiga's bitplanes. AGA machines get 256 colours, OCS and ECS machines 32, so compare like with like.
+
+#### C2P 320x200 (6 s)
+- **What it does:** Only the turning into bitplanes (chunky to planar).
+- **Why:** This is the extra work that a PC never had, and why Doom on an Amiga needs so much more.
+- **What it shows:** The highest frame rate that any chunky game can reach on this Amiga, before it has drawn anything.
+
+#### Texture mapping (6 s)
+- **What it does:** A turning and zooming texture, then chunky to planar.
+- **Why:** The inner loop of every textured game: read a point, step on, write a point.
+- **What it shows:** Compare it with C2P: if the two are close, chip memory is the brake; if this is much lower, it is the processor.
+
+#### Tunnel (5 s)
+- **What it does:** Two values looked up in a big table for every point, then chunky to planar.
+- **Why:** The demo classic. The table is 128 KB, so it needs memory more than calculating.
+- **What it shows:** How a machine does with large tables. Boards with good random reads shine.
+
+#### Fire (5 s)
+- **What it does:** Every point becomes the average of its neighbours, over and over.
+- **Why:** Blurs, glows and feedback in demos all work like this.
+- **What it shows:** Reading and writing memory close together, with a little arithmetic.
+
+#### FPU Mandelbrot (6 s)
+- **What it does:** A zoom into the Mandelbrot set, calculated by the FPU.
+- **Why:** MFLOPS on its own is dry; this is the same FPU doing something to look at.
+- **What it shows:** How much of the FPU's speed arrives in a real loop. Only with an FPU.
+
+### Custom chips
+
+What the Blitter, Copper and sprites do. An accelerator helps little here: Amigas with the same chipset are close to each other.
+
+#### Blitter copy (5 s)
+- **What it does:** The Blitter copies picture data in chip memory.
+- **Why:** Scrolling and moving large pieces on every classic game.
+- **What it shows:** The Blitter's own speed. It is the same on a stock A500 and an A1200, because the Blitter never got faster.
+
+#### Bobs a second (6 s)
+- **What it does:** Shaded balls of 32 x 32 in 16 colours, with masks, as many as fit into one picture.
+- **Why:** This is how Amiga games put things on the screen.
+- **What it shows:** Divide it by 50 to get the number of large bobs that a game can move at full speed.
+
+#### Filled vectors (6 s)
+- **What it does:** A turning cube, its lines and filling done by the Blitter.
+- **Why:** The 3D of the late eighties.
+- **What it shows:** Pictures a second, never more than the screen shows.
+
+#### Blitter lines (5 s)
+- **What it does:** 128 lines a picture.
+- **Why:** Wire frames and vector balls.
+- **What it shows:** Lines a second. The processor prepares every line, so a faster one helps a little.
+
+#### Copper plasma (5 s)
+- **What it does:** The processor rewrites the colours of 40 x 49 blocks, which the Copper shows.
+- **Why:** "Copper chunky": colour effects without any bitplanes, used in many demos.
+- **What it shows:** How fast the processor can write to chip memory while the Copper is busy there.
+
+#### Bus left: no load, Copper, planes, sprites (1 to 5 s each)
+- **What it does:** The processor reads chip memory while nothing, the Copper, a full 640 x 200 screen (8 planes on AGA, 4 on others) or 88 sprites are busy.
+- **Why:** On an Amiga the chips and the processor take turns at the same memory.
+- **What it shows:** Compare each with "no load". What is missing is what that effect costs the processor. "Nothing at all" also sleeps for 3 seconds: that is only there to see how emulators idle.
+
+### Sound and film
+
+#### Mixing 16 voices (3 s)
+- **What it does:** Mixes 16 instruments to 22 kHz in the processor.
+- **Why:** Trackers with more than 4 channels do this all the time.
+- **What it shows:** 2 x live means that it takes half of the processor while music plays; under 1 it cannot be done live.
+
+#### MP3 decoding, MP3 busy (up to 45 s)
+- **What it does:** Decodes a 128 kbit/s stereo MP3 (44.1 kHz file, played at half that rate). A machine that is fast enough plays 30 seconds of it.
+- **Why:** "Can my Amiga play MP3s?" is one of the first questions about an accelerator.
+- **What it shows:** Above 1 x live it can. "Busy" says how much of the processor that takes: at 47 % the other half is free for other things.
+
+#### CDXL films (2 to 7 s each)
+- **What it does:** A film with sound in up to twelve sizes: 32 colours on all, HAM6 on all, HAM8 on AGA. First as fast as it goes, then at a steady 25 or 12.5 pictures a second.
+- **Why:** The film format of the CDTV and CD32. It shows the largest size that is worth converting your films to.
+- **What it shows:** Above 25 fps the size plays smoothly. It plays from memory, so it shows the Amiga and not the CD or hard drive; the KB/s below the picture is what your drive would have to deliver.
+
+### Particles
+
+#### Particles a second, at 50 fps (about 3 s a step)
+- **What it does:** A turning 3D cloud that gets bigger each step, from 50 points up to 43,000 if there is memory, until it drops below 15 pictures a second.
+- **Why:** Turning points in 3D and setting single dots: multiplying, table reads and chip memory all at once.
+- **What it shows:** "At 50 fps" is how many particles a demo could use at full speed (60 fps on NTSC). The frame rate of the last step stays on the screen.
+
+### RetroBench3D
+
+Everything is drawn by the processor, 320 x 200, on every Amiga from the 68000 up. The scene, the three rings and the landscape make the score.
+
+#### The scene (28 s)
+- **What it does:** A camera flight round a 3D Retro32 logo, a steam train and a liner sinking beside the ship it hit: about 600 faces with textures and clipping.
+- **Why:** The closest to a real 3D game: many small and large faces, sorting, texturing.
+- **What it shows:** Average pictures a second. Every Amiga sees the same film, a slow one with fewer pictures.
+
+#### Flat shaded ring (5 s)
+- **What it does:** 400 triangles, each in one colour.
+- **Why:** The cheapest way to draw 3D, as in early polygon games.
+- **What it shows:** Mostly the corners: turning, sorting and setting up triangles.
+
+#### Gouraud shaded ring (5 s)
+- **What it does:** The same ring with light flowing over every triangle.
+- **Why:** The look of the first 3D consoles.
+- **What it shows:** Next to the flat ring: the price of working out a value for each point.
+
+#### Environment mapped ring (5 s)
+- **What it does:** The same ring, shiny, with a picture mirrored in it.
+- **Why:** The "chrome" of nineties demos.
+- **What it shows:** Next to Gouraud: the price of reading a texture for each point.
+
+#### Landscape (5 s)
+- **What it does:** A flight over hills made of columns (voxel space, as in Comanche).
+- **Why:** A different kind of 3D, without a single triangle.
+- **What it shows:** Table reads and drawing from top to bottom, which is hard on memory.
+
+#### TerribleFire, burning (10 s)
+- **What it does:** TerribleFire's logo, solid and spinning, thrown into a real-time fire: whatever is drawn burns in the next picture, and so do 72 sparks and the ground.
+- **Why:** It is epic. And it puts polygons, reading and writing all over memory, and chunky to planar into one picture, as demos do.
+- **What it shows:** Pictures a second for a whole effect rather than for one part of it. Not in the score, so that scores of all versions can be compared.
+
+#### RetroBench3D score
+- **What it does:** The five results against those of a stock A1200, as a harmonic mean.
+- **Why:** One figure to compare Amigas with.
+- **What it shows:** A stock A1200 has 100, twice as fast is 200. The harmonic mean means that one very good test cannot hide a weak one. The A1200 it is compared with was measured in an emulator (Copperline), not on a real machine.
+
+#### Ray tracing (10 s)
+- **What it does:** A boing ball and three mirrored balls over polished tiles, with shadows and up to three reflections. Coarse at first, then finer.
+- **Why:** The picture that made the Amiga famous in 1986, and it took an hour then.
+- **What it shows:** Rays a second. Pure calculating with whole numbers, no FPU. The way to the screen is not counted, and it is not part of the score.
+
+#### Path tracing (10 s)
+- **What it does:** A room lit by its lamp and by the light its walls throw back, one random path after the other. Noise that slowly clears.
+- **Why:** How films are made today, on a computer from 1987.
+- **What it shows:** Paths a second. Also whole numbers only and outside the score.
+
+## More
+
 Everything else, with what the percentages of the loading bar mean, the write test and how to build it, is in [README.txt](README.txt).
+
+## Thanks
+
+To [TerribleFire](https://github.com/terriblefire) for letting us use the TF tools: the clock of the cards is set as [tftools](https://github.com/terriblefire/tftools) does it.
 
 ## Licence
 

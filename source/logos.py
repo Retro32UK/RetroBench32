@@ -26,6 +26,19 @@ a = np.array(Image.open('c247.png').convert('RGB')).astype(int); white = a.min(2
 out += [pack('LOGO_C', white.astype(float), (box[0], tt[0], box[2], tt[-1] + 1), 192), pack('LOGO_L', cyan.astype(float), (xs.min(), ys.min(), cx, ys.max() + 1), 120)]        # 247 connect: the letters, the loop
 a = np.array(Image.open('jmc.png').convert('L')).astype(int); on = a < 110; ys = np.nonzero(on.mean(1) > .05)[0]; xs = np.nonzero(on.mean(0) > .05)[0]; box = (xs[0], ys[0], xs[-1] + 1, ys[-1] + 1); print('jmc', box); out += [pack('LOGO_J', on.astype(float), box, 128)]
 on = np.array(Image.open('outrun.png').convert('L')) < 128; ys, xs = np.nonzero(on); out += [pack('LOGO_O', on.astype(float), (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1), 160)]
+a = np.array(Image.open('terriblefire.png').convert('RGBA')).astype(int); op = a[..., 3] > 128; black = op & (a[..., :3].max(2) < 70); hot = op & ~black; g = a[..., 1]          # TerribleFire: from outside to inside, and the chip with its smoke
+from PIL import ImageFilter
+rim = black & ~(np.array(Image.fromarray((black * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(25))) > 128); ys, xs = np.nonzero(op); box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+out += [pack(n, m.astype(float), box, 96) for n, m in (('LOGO_F', hot & (g < 135)), ('LOGO_H', hot & (g >= 135)), ('LOGO_K', rim))]
+# the same as an icon for the menu: 48 x 29 points of 640 x 256, two bits each: nothing, red, gold, dark; orange is red and gold in turn
+ic = Image.open('terriblefire.png').convert('RGBA').resize((44, 28), Image.BOX); q = np.array(ic).astype(int); rows = []
+for y in range(28):
+    v = 0
+    for x in range(48):
+        r, gg, b, al = q[y, x] if x < 44 else (0, 0, 0, 0); c = 0 if al < 110 else 3 if r < 120 else 1 if gg < 105 + 60 * ((x + y) & 1) else 2; v = v << 2 | c
+    rows.append(v)
+ICON = 'static const u32 TFICON[28][3] = { %s };\n' % ', '.join('{ 0x%08x, 0x%08x, 0x%08x }' % (v >> 64, v >> 32 & 0xffffffff, v & 0xffffffff) for v in rows)
+open('b/tficon.h', 'w').write(ICON)
 # all of them in one piece, every line as what is different from the one above, and packed
 import subprocess, re
 raw, at, h = b'', 0, ''; lines = []
@@ -33,4 +46,4 @@ for (x, _) in out:
     m = re.match(r'#define (\w+)_H (\d+)\nstatic const unsigned char \w+\[\]=\{(.*)\};', x); d = np.array(list(map(int, m[3].split(','))), np.uint8).reshape(int(m[2]), -1); e = d.copy(); e[1:] ^= d[:-1]
     h += '#define %s_H %s\n#define %s (logos + %d)\n' % (m[1], m[2], m[1], at); lines.append((d.shape[1], at, d.size)); at += d.size; raw += e.tobytes()
 open('b/logos.raw', 'wb').write(raw); subprocess.check_call('gcc -O2 -w -o b/pack pack.c && b/pack b/logos.raw b/logos.lz', shell=True); z = open('b/logos.lz', 'rb').read()
-open('b/logos.h', 'w').write(h + '#define LOGOSIZE %d\nstatic const struct { u16 at, size; u8 w; } LINES[] = { %s };\nstatic const u8 LOGOS[] = { %s };\n' % (at, ', '.join('{ %d, %d, %d }' % (a, n, w) for w, a, n in lines), ','.join(map(str, z)))); print('logos: %d bytes, packed %d' % (at, len(z)), [round(float(q), 2) for _, q in out])
+open('b/logos.h', 'w').write(h + '#define LOGOSIZE %d\nstatic const struct { u16 at, size; u8 w; } LINES[] = { %s };\n#ifdef PARTDEMO\nstatic const u8 LOGOS[] = { %s };\n#endif\n' % (at, ', '.join('{ %d, %d, %d }' % (a, n, w) for w, a, n in lines), ','.join(map(str, z)))); print('logos: %d bytes, packed %d' % (at, len(z)), [round(float(q), 2) for _, q in out])

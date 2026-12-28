@@ -2,7 +2,7 @@
    The demo: nothing but particles, as many as this Amiga can move. Included by main.c.
    A fast processor with the AGA chips draws light into a picture of bytes that glows on and is turned into planes;
    all others set dots with one plane for each of the last pictures. */
-enum { S_BALL, S_RING, S_GALAXY, S_DNA, S_CUBE, S_WAVES, S_AMIGA, S_BOING, S_KNOT, S_RETRO, S_SPAG, S_DISK, S_NIVRIG, S_GAMES, S_ADDICT, S_BBS, S_FZN, S_TTE, S_CLAUDE, S_NET, S_247, S_TEAM, S_JMC, S_BEAT, S_SUB, S_OUTRUN, S_WARP, S_FIRE, S_CHAOS };
+enum { S_BALL, S_RING, S_GALAXY, S_DNA, S_CUBE, S_WAVES, S_AMIGA, S_BOING, S_KNOT, S_RETRO, S_SPAG, S_DISK, S_NIVRIG, S_GAMES, S_ADDICT, S_BBS, S_FZN, S_TTE, S_CLAUDE, S_NET, S_247, S_TEAM, S_JMC, S_TF, S_BEAT, S_SUB, S_OUTRUN, S_WARP, S_FIRE, S_CHAOS };
 #define DW 320
 #define DH 256
 static u32 pal[256], palfrom[256], palto[256]; static int palstep;
@@ -11,7 +11,7 @@ static const u32 KEYS[][5] = {       /* from the faintest glow to the brightest 
     { 0x000000, 0x601000, 0xe04000, 0xffc020, 0xffffe0 }, { 0x000000, 0x280a70, 0x9030e0, 0xff80c0, 0xffffff }, { 0x000000, 0x5a0a0a, 0xe02020, 0xff9080, 0xffffff }, { 0x000000, 0x0c2c50, 0x7050d0, 0xffa060, 0xfff4d0 },
     { 0x000000, 0x2464ff, 0xff8010, 0xff9420, 0xffb850 }, { 0x000000, 0x601800, 0xd06000, 0xff9020, 0xffe0a0 },        /* SPAG: what shines faintly is blue, what shines brightly orange */
     { 0x000000, 0x0058f0, 0x0090ff, 0x00d8ff, 0xb0ffff }, { 0x000000, 0x0078ff, 0x70c8ff, 0xe8f6ff, 0xffffff }, { 0x000000, 0xb88c18, 0xd81008, 0xf01810, 0xff6850 }, { 0x000000, 0x065018, 0x10b040, 0x70ff90, 0xf0fff0 },
-    { 0x000000, 0x0a2a70, 0x10a0c0, 0x90ffd0, 0xffffff }, { 0x000000, 0x702c18, 0xd97757, 0xf4b898, 0xfff4ec } };        /* Nivrig, Nivrig Games, Amiga Addict, a green screen; ice, Claude */
+    { 0x000000, 0x0a2a70, 0x10a0c0, 0x90ffd0, 0xffffff }, { 0x000000, 0x702c18, 0xd97757, 0xf4b898, 0xfff4ec }, { 0x000000, 0xa01008, 0xf03010, 0xffa018, 0xfffce0 } };        /* Nivrig, Nivrig Games, Amiga Addict, a green screen; ice, Claude */
 static void wantpal(int k) {
     int i; for (i = 0; i < 256; i++) palfrom[i] = pal[i];
     for (i = 0; i < 256; i++) { int d = i < 10 ? 0 : (i - 10) * 1024 / 246; const u32 *q = KEYS[k]; palto[i] = d >= 1020 ? q[4] : mixc(q[d >> 8], q[(d >> 8) + 1], d & 255); } palstep = 0;
@@ -32,8 +32,13 @@ static void bare(int d, u16 con0, int wide) {        /* the whole picture, and n
     W32(0x80) = (u32)cop; { u32 f = frames; while (frames == f) ; } W16(0x88) = 0; W16(0x96) = 0x8180;
 }
 #include "b/logos.h"
+#ifdef PARTDEMO
+#define LOGOBYTES LOGOS
+#else
+#define LOGOBYTES asset(A_LOGOS)      /* with the data: the program is large enough */
+#endif
 static u8 logos[LOGOSIZE + 4];
-static void unlogo(void) { static int had; u32 i, k; if (had) return; had = 1; cpu->unpack(LOGOS, logos); for (i = 0; i < sizeof LINES / sizeof *LINES; i++) for (k = LINES[i].w; k < LINES[i].size; k++) logos[LINES[i].at + k] ^= logos[LINES[i].at + k - LINES[i].w]; }
+static void unlogo(void) { static int had; u32 i, k; if (had) return; had = 1; cpu->unpack(LOGOBYTES, logos); for (i = 0; i < sizeof LINES / sizeof *LINES; i++) for (k = LINES[i].w; k < LINES[i].size; k++) logos[LINES[i].at + k] ^= logos[LINES[i].at + k - LINES[i].w]; }
 static u32 which;
 static void logo(const u8 *m, int w, int h, int unit, s32 *x, s32 *y) {        /* any place in it, w bytes wide */
     u32 r, k, at; int b, t = 60; do { r = rand32(); at = (r >> 7) % (u32)(h * w); b = r & 7; } while (!(m[at] << b & 128) && --t); r = rand32(); k = at % w * 8 + b;
@@ -104,6 +109,7 @@ static void shape3(struct part *p, int s) {
     case S_NET: { if (which >> lotshift & 3) logo(LOGO_T, 26, LOGO_T_H, 122, &x, &y), x += 2850, y += 760; else logo(LOGO_B, 6, LOGO_B_H, 98, &x, &y), x -= 13100; z = (s32)(rand32() % 1000) - 500; break; }
     case S_247: { if ((which >> lotshift & 3) > 1) logo(LOGO_C, 24, LOGO_C_H, 164, &x, &y), y -= 330, z = (s32)(r % 900) - 1100; else logo(LOGO_L, 15, LOGO_L_H, 164, &x, &y), x -= 15744 - 60 * 164, z = (s32)(r % 900); break; }
     case S_JMC: { logo(LOGO_J, 16, LOGO_J_H, 244, &x, &y); z = (s32)(rand32() % 2600) - 1300; break; }
+    case S_TF: { int lot = which >> lotshift & 3; if (lot == 0) logo(LOGO_K, 12, LOGO_K_H, 224, &x, &y); else if (lot == 1) logo(LOGO_F, 12, LOGO_F_H, 224, &x, &y); else logo(LOGO_H, 12, LOGO_H_H, 224, &x, &y); z = lot ? (s32)(rand32() % 2200) - 1100 : (s32)(rand32() % 600) - 1500; break; }        /* the chip a little in front of the flame */
     case S_TEAM: { if (which >> lotshift & 1) letters("SPAG", 4, 800, 1000, &x, &y), y -= 5400; else letters("A TEAM", 6, 620, 1000, &x, &y), y += 4600; z = (s32)(r % 1600) - 800; break; }
     case S_CLAUDE: { static const u8 ray[12][2] = { { 2, 96 }, { 24, 100 }, { 43, 88 }, { 67, 100 }, { 88, 92 }, { 108, 98 }, { 130, 100 }, { 150, 86 }, { 171, 96 }, { 194, 100 }, { 214, 90 }, { 236, 97 } }; s32 d, q;
         if ((which >> lotshift & 3) == 3) { letters("Claude", 6, 400, 440, &x, &y); y += 10200; z = (s32)(r % 900) - 450; break; }
@@ -163,8 +169,8 @@ static int input(void) {            /* what has just been pressed */
 }
 static void released(void) { u32 f = frames; while ((CIAA(0) & 0xc0) != 0xc0 || !(W16(0x16) & 0x400) || (ikeys && frames - f < (u32)hz)) input(); ikeys = khit = 0; input(); }       /* a key let go while nobody listened is not held for ever */
 struct sc { u8 shape, pal, glow; const char *name; };
-static const struct sc LIGHT[] = { { S_GALAXY, 0, 0, "GALAXY" }, { S_BEAT, 4, 2, "DANCE TO THE BEAT" }, { S_SUB, 6, 2, "MIC'S PARTICLE EFFECTS" }, { S_DISK, 0, 2, "FLOPPY DISK" }, { S_DNA, 0, 2, "DNA HELIX" }, { S_NIVRIG, 9, 2, "NIVRIG" }, { S_GAMES, 10, 2, "NIVRIG GAMES" }, { S_BOING, 5, 2, "MENTAL BALL" }, { S_RETRO, 1, 2, "RETRO32 LOGO" }, { S_BBS, 12, 2, "RETRO32 BBS" }, { S_OUTRUN, 1, 2, "OUT RUN" }, { S_FIRE, 6, 1, "FIREWORKS" }, { S_FZN, 13, 2, "fZn" }, { S_TTE, 1, 2, "TTE" }, { S_ADDICT, 11, 2, "AMIGA ADDICT" }, { S_AMIGA, 1, 2, "AMIGA" }, { S_CHAOS, 4, 0, "STRANGE ATTRACTOR" }, { S_SPAG, 7, 2, "SPAG AMIGA GROUP" }, { S_NET, 10, 2, "NETSUPPORT" }, { S_CLAUDE, 14, 2, "CLAUDE" }, { S_WARP, 0, 0, "STARS" }, { S_JMC, 0, 2, "JMC" }, { S_KNOT, 4, 0, "KNOT" }, { S_247, 10, 2, "247 CONNECT" }, { S_WAVES, 2, 0, "WAVES" }, { S_RING, 3, 1, "RING OF FIRE" }, { S_TEAM, 5, 2, "SPAG A TEAM" }, { S_BALL, 0, 0, "SPHERE" }, { S_CUBE, 3, 1, "BURNING CUBE" }, { 0 } },
-    DOTS[] = { { S_GALAXY, 0, 0, "GALAXY" }, { S_BEAT, 2, 0, "DANCE TO THE BEAT" }, { S_SUB, 1, 0, "MIC'S PARTICLE EFFECTS" }, { S_DISK, 0, 0, "FLOPPY DISK" }, { S_DNA, 5, 0, "DNA HELIX" }, { S_NIVRIG, 0, 0, "NIVRIG" }, { S_GAMES, 0, 0, "NIVRIG GAMES" }, { S_BOING, 4, 0, "MENTAL BALL" }, { S_RETRO, 1, 0, "RETRO32 LOGO" }, { S_BBS, 3, 0, "RETRO32 BBS" }, { S_OUTRUN, 1, 0, "OUT RUN" }, { S_FZN, 5, 0, "fZn" }, { S_TTE, 1, 0, "TTE" }, { S_AMIGA, 1, 0, "AMIGA" }, { S_ADDICT, 7, 0, "AMIGA ADDICT" }, { S_JMC, 5, 0, "JMC" }, { S_KNOT, 2, 0, "KNOT" }, { S_SPAG, 1, 0, "SPAG AMIGA GROUP" }, { S_NET, 0, 0, "NETSUPPORT" }, { S_CLAUDE, 4, 0, "CLAUDE" }, { S_RING, 3, 0, "RING" }, { S_247, 0, 0, "247 CONNECT" }, { S_WAVES, 5, 0, "WAVES" }, { S_TEAM, 7, 0, "SPAG A TEAM" }, { S_BALL, 0, 0, "SPHERE" }, { S_CUBE, 4, 0, "CUBE" }, { 0 } };
+static const struct sc LIGHT[] = { { S_GALAXY, 0, 0, "GALAXY" }, { S_BEAT, 4, 2, "DANCE TO THE BEAT" }, { S_SUB, 6, 2, "MIC'S PARTICLE EFFECTS" }, { S_DISK, 0, 2, "FLOPPY DISK" }, { S_DNA, 0, 2, "DNA HELIX" }, { S_NIVRIG, 9, 2, "NIVRIG" }, { S_GAMES, 10, 2, "NIVRIG GAMES" }, { S_BOING, 5, 2, "MENTAL BALL" }, { S_RETRO, 1, 2, "RETRO32 LOGO" }, { S_BBS, 12, 2, "RETRO32 BBS" }, { S_OUTRUN, 1, 2, "OUT RUN" }, { S_TF, 15, 2, "TERRIBLEFIRE" }, { S_FIRE, 6, 1, "FIREWORKS" }, { S_FZN, 13, 2, "fZn" }, { S_TTE, 1, 2, "TTE" }, { S_ADDICT, 11, 2, "AMIGA ADDICT" }, { S_AMIGA, 1, 2, "AMIGA" }, { S_CHAOS, 4, 0, "STRANGE ATTRACTOR" }, { S_SPAG, 7, 2, "SPAG AMIGA GROUP" }, { S_NET, 10, 2, "NETSUPPORT" }, { S_CLAUDE, 14, 2, "CLAUDE" }, { S_WARP, 0, 0, "STARS" }, { S_JMC, 0, 2, "JMC" }, { S_KNOT, 4, 0, "KNOT" }, { S_247, 10, 2, "247 CONNECT" }, { S_WAVES, 2, 0, "WAVES" }, { S_RING, 3, 1, "RING OF FIRE" }, { S_TEAM, 5, 2, "SPAG A TEAM" }, { S_BALL, 0, 0, "SPHERE" }, { S_CUBE, 3, 1, "BURNING CUBE" }, { 0 } },
+    DOTS[] = { { S_GALAXY, 0, 0, "GALAXY" }, { S_BEAT, 2, 0, "DANCE TO THE BEAT" }, { S_SUB, 1, 0, "MIC'S PARTICLE EFFECTS" }, { S_DISK, 0, 0, "FLOPPY DISK" }, { S_DNA, 5, 0, "DNA HELIX" }, { S_NIVRIG, 0, 0, "NIVRIG" }, { S_GAMES, 0, 0, "NIVRIG GAMES" }, { S_BOING, 4, 0, "MENTAL BALL" }, { S_RETRO, 1, 0, "RETRO32 LOGO" }, { S_BBS, 3, 0, "RETRO32 BBS" }, { S_OUTRUN, 1, 0, "OUT RUN" }, { S_TF, 4, 0, "TERRIBLEFIRE" }, { S_FZN, 5, 0, "fZn" }, { S_TTE, 1, 0, "TTE" }, { S_AMIGA, 1, 0, "AMIGA" }, { S_ADDICT, 7, 0, "AMIGA ADDICT" }, { S_JMC, 5, 0, "JMC" }, { S_KNOT, 2, 0, "KNOT" }, { S_SPAG, 1, 0, "SPAG AMIGA GROUP" }, { S_NET, 0, 0, "NETSUPPORT" }, { S_CLAUDE, 4, 0, "CLAUDE" }, { S_RING, 3, 0, "RING" }, { S_247, 0, 0, "247 CONNECT" }, { S_WAVES, 5, 0, "WAVES" }, { S_TEAM, 7, 0, "SPAG A TEAM" }, { S_BALL, 0, 0, "SPHERE" }, { S_CUBE, 4, 0, "CUBE" }, { 0 } };
 static u32 c2ptime;
 static int canglow_(void);
 static int canglow(void) { static int known; if (!known) known = canglow_() ? 1 : -1; return known > 0; }
@@ -293,7 +299,7 @@ static void demo(void) {
             } else if (text) { static const u8 shine[8] = { 80, 60, 70, 70, 70, 110, 0, 60 }; u32 k; for (k = 0; k < done_; k += 64) { int w = k >> 6 & 7, l = shine[w]; if (w == 6) { l = 90 - (da.wave >> 1); if (l <= 0) continue; }
                 cpu->splat(Q + k, done_ - k < 64 ? done_ - k : 64, pic, rec, turn, 1, part_[w] * 9 >> 3, 160, 128, l, gain + (w > 1 && w < 6 ? gain * da.flash >> 9 : 0)); }
             } else if (shape == S_BEAT) { u32 k; int bright = gain + (gain * da.flash >> 9); for (k = 0; k < n; k += 64) { int w = k >> 6 & 7; cpu->splat(Q + k, n - k < 64 ? n - k : 64, pic, rec, w >= 4 && w < 6 ? turn2 : turn, 1, w < 4 ? heart : w < 6 ? wide : 256, 160, 128, w < 4 ? 78 : 100, w < 4 ? bright : gain + (w < 6 ? gain * da.snare >> 8 : 0)); }
-            } else if (shape >= S_SPAG && shape < S_BEAT) { static const u8 shine[][4] = { { 30, 110, 110, 110 }, { 45, 110, 110, 45 }, { 110, 110, 60, 28 }, { 28, 110, 110, 110 }, { 16, 75, 75, 75 }, { 150, 150, 65, 65 }, { 90, 90, 90, 90 }, { 90, 90, 90, 90 }, { 80, 80, 80, 90 }, { 45, 110, 110, 110 }, { 30, 30, 110, 110 }, { 90, 90, 90, 90 }, { 90, 90, 90, 90 } }; u32 k; for (k = 0; k < n; k += 64) cpu->splat(Q + k, n - k < 64 ? n - k : 64, pic, rec, turn, f < 150 || f < grown, zoom, cx, cy, shine[shape - S_SPAG][k >> 6 & 3], gain);
+            } else if (shape >= S_SPAG && shape < S_BEAT) { static const u8 shine[][4] = { { 30, 110, 110, 110 }, { 45, 110, 110, 45 }, { 110, 110, 60, 28 }, { 28, 110, 110, 110 }, { 16, 75, 75, 75 }, { 150, 150, 65, 65 }, { 90, 90, 90, 90 }, { 90, 90, 90, 90 }, { 80, 80, 80, 90 }, { 45, 110, 110, 110 }, { 30, 30, 110, 110 }, { 90, 90, 90, 90 }, { 90, 90, 90, 90 }, { 150, 42, 95, 95 } }; u32 k; for (k = 0; k < n; k += 64) cpu->splat(Q + k, n - k < 64 ? n - k : 64, pic, rec, turn, f < 150 || f < grown, zoom, cx, cy, shine[shape - S_SPAG][k >> 6 & 3], gain);
             } else cpu->splat(Q, n, pic, rec, turn, (f < 150 || f < grown || shape == S_BOING) | (shape == S_BOING ? 2 : 0), zoom, cx, cy, 78, gain);
             work_ = now() - t; sync(); t = now(); BUFFERED(cpu->c2pdark(pic, work + cur * 81920, 10240, DW * DH, had[cur])); t = now() - t; work_ += t; fix = (fix * 7 + t + t2) >> 3; if (opt[4]) { info(work + cur * 81920, 8); memset(had[cur] + 2300, 1, 200); } showplanes(work + cur * 81920, 10240); cur ^= 1;
           } else {

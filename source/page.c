@@ -23,9 +23,9 @@ static void pagelist(int page) {         /* the colours */
     MOVE(0x8e, 0x2c81); MOVE(0x90, 0x2cc1); MOVE(0x92, 0x3c); MOVE(0x94, 0xd4); MOVE(0x102, 0); MOVE(0x104, 0x24); MOVE(0x108, 0); MOVE(0x10a, 0); if (aga) { MOVE(0x1fc, 0); MOVE(0x106, 0x0c00); MOVE(0x10c, 0x11); }
     for (i = 0; i < 8; i++) { MOVE(0x120 + i * 4, (u32)(chip + 0x3f00) >> 16); MOVE(0x122 + i * 4, (u32)(chip + 0x3f00)); }
     for (p = 0; p < 3; p++) { u32 a = (u32)pg + p * 20480; MOVE(0xe0 + p * 4, a >> 16); MOVE(0xe2 + p * 4, a); }
-    MOVE(0x180, 0x001); MOVE(0x182, 0xfff); MOVE(0x184, 0x9be); MOVE(0x186, 0xfc4); MOVE(0x188, 0x124); MOVE(0x18a, 0x58c); MOVE(0x18c, 0x39e); MOVE(0x18e, 0xe33); MOVE(0x100, 0xb200);
+    MOVE(0x180, 0x001); MOVE(0x182, 0xfff); MOVE(0x184, 0x9be); MOVE(0x186, 0xfc4); MOVE(0x188, 0x124); MOVE(0x18a, 0x58c); MOVE(0x18c, page == 8 ? 0 : 0x39e); MOVE(0x18e, 0xe33); MOVE(0x100, 0xb200);
     for (y = 0; y < 256; y++) { static const u16 hot[7] = { 0xfc8, 0xfa5, 0xf73, 0xf42, 0xd22, 0xb12, 0x812 }, cool[7] = { 0xbef, 0x8df, 0x5be, 0x38d, 0x26b, 0x158, 0x146 }; int row = -1, turn = !(y & (aga ? 3 : 1));
-        if (page != 1) for (i = 0; i < (page ? NB : 7); i++) if (y >= bars[i].y && y < bars[i].y + 7) row = y - bars[i].y;
+        if (page != 1 && page != 8) for (i = 0; i < (page ? NB : 7); i++) if (y >= bars[i].y && y < bars[i].y + 7) row = y - bars[i].y;
         if (!turn && row < 0 && !(y >= 6 && y <= 24)) continue; c = cwait(c, y); if (turn) { c = shade(c, 0x180, y, 0); c = shade(c, 0x188, y, 1); }
         if (y >= 6 && y < 24) MOVE(0x186, SHINE[(y - 6) / 3]); if (y == 24) MOVE(0x186, 0xfc4);
         if (row >= 0) { MOVE(0x18c, cool[row]); MOVE(0x18e, hot[row]); } }
@@ -37,12 +37,17 @@ static void header(const char *t) { int i, y; sync(); ptrs = 0; if (!paged) { W1
     big2(32, 7, t, GOLD, 2); for (i = 0; i < 5; i++) { static const u8 col[5] = { HOT, GOLD, INK, COOL, SOFT }; for (y = 0; y < 16; y++) box(540 + i * 14 + (16 - y), 7 + y, 10, 1, col[i]); } }     /* stripes, not bars */
 static void spec(void); static int input(void); static int early;      /* a key while the bars still grow is not lost */
 #ifndef PARTDEMO
+static int overclocked;        /* oc.c */
 #include "which.c"
+#include "qr.c"
 #endif
 static char *short2(char *o, u32 v, u32 much) { return v < much ? num(o, v, 2) : num(o, v / 100, 0); }       /* two decimals, if there is room for them */
-static void summary(int page) {
+static void summary(int page) {        /* 0: the photo */
     int i; char l[60], *o;
-    header("RetroBench32"); l[0] = '1' + page; l[1] = 0; put(l + 1, " / 7"); txt(440, 14, l, SOFT);
+#ifndef PARTDEMO
+    if (!page) { header("RetroBench32"); photo(); return; }
+#endif
+    header("RetroBench32"); l[0] = '1' + page; l[1] = 0; put(l + 1, " / 8"); txt(440, 14, l, SOFT); page--;
     if (!page) {
         panel(328, 34, 304, 104, "SPEED"); panel(8, 144, 624, 92, "DHRYSTONES AGAINST REAL MACHINES");
         spec();
