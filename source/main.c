@@ -24,7 +24,7 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TW 80
 #define TH 128
 #define COPSIZE 2048
-#define VERSION "1.11"
+#define VERSION "1.12"
 #define WORK 0x4000
 #define WORKSIZE 0x28000
 #define EXTRA (WORK + WORKSIZE)       /* 80 KB more */
@@ -349,6 +349,7 @@ static void t_idle(void) { u32 v; section("NOTHING AT ALL"); screen(0, 0, 0, 0, 
 #define REF3D { 147, 124, 103, 125, 52 }
 #include "three.c"
 #include "scene3d.c"
+#include "trace.c"
 
 /* ===== particles ===== */
 static struct part *P;
@@ -403,21 +404,25 @@ static char *machine(char *o) {
 #ifndef PARTDEMO
 #include "menu.c"
 #endif
-void crash(u32 pc) { int i; sputs("#CRASH at "); for (i = 28; i >= 0; i -= 4) sputc("0123456789abcdef"[pc >> i & 15]); sputs("\r\n"); for (;;) W16(0x180) = 0xf00; }
+#define BARFONT FONT
+#include "bar.h"
+static int starting = 1;      /* the loader's progress screen is still there */
+static void step(int p, const char *t) { barpercent(chip + BARPLANE, p); bartext(chip + BARPLANE, BARLINE1, 1, t); }
+void crash(u32 pc) { int i; sputs("#CRASH at "); for (i = 28; i >= 0; i -= 4) sputc("0123456789abcdef"[pc >> i & 15]); sputs("\r\n"); if (starting) { char l[40], *o = barput(l, "FAULT AT "); hex(o, pc); bartext(chip + BARPLANE, BARLINE2, 1, l); for (;;) ; } for (;;) W16(0x180) = 0xf00; }
 int main(struct boot *b) {
     u32 v; char l[60]; bt = b; chip = b->chip; text = chip; work = chip + WORK; extra = chip + EXTRA; as = (const struct asset *)b->assets;
     cop = (u16 *)(chip + 0x2800);
     W16(0x9a) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x96) = 0x7fff; W16(0x9e) = 0x00ff; W16(0x32) = 368; CIAA(13) = 0x7f; CIAB(13) = 0x7f;
     aga = (W16(0x7c) & 0xff) == 0xf8 && (b->attn & 2); v = W16(4) >> 8 & 0x7f; if (v >= 0x20) W16(0x1dc) = v & 0x10 ? 0 : 0x20; hz = v & 0x10 ? 60 : 50; E = hz == 50 ? 709379UL : 715909UL;
     is020 = b->attn >> 1 & 1; cpukind = b->attn & 0x80 ? 5 : b->attn & 8 ? 4 : b->attn & 4 ? 3 : b->attn & 2 ? 2 : b->attn & 1; cpu = is020 ? &cpu_20 : &cpu_00; fpu = is020 && (b->attn & 0x70);
-    { u32 *d = (u32 *)text; for (v = 0; v < TW * TH / 4; v++) d[v] = 0; } W32(0x80) = (u32)cop; cop[0] = 0xffff; cop[1] = 0xfffe; timer(); W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; __asm__ volatile("move.w #0x2000,%sr");
+    { u32 *d = (u32 *)text; for (v = 0; v < TW * TH / 4; v++) d[v] = 0; } step(98, "TIMING THE PROCESSOR"); timer(); W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; __asm__ volatile("move.w #0x2000,%sr");
 #ifdef PARTDEMO
-    if (cpukind == 3) look();        /* is it fast enough to mix the music? */
+    starting = 0; if (cpukind == 3) look();        /* is it fast enough to mix the music? */
     for (v = 1;; v = 0) if (options(v)) demo();
 #endif
 #ifndef PARTDEMO
-    sputs("\r\n#M RetroBench32 " VERSION ": "); machine(l); sputs(l); sputs("\r\n"); look();
-    if (b->loadlines) result("Floppy, sequential", (b->loadbytes >> 6) * hz * 10 / 16 / b->loadlines, 1, "KB/s"); if (b->hdspeed) result("Hard disk read", b->hdspeed, 0, "KB/s"); report();
+    sputs("\r\n#M RetroBench32 " VERSION ": "); machine(l); sputs(l); sputs("\r\n"); look(); step(99, "LISTING WHAT IS IN THIS AMIGA");
+    if (b->loadlines) result("Floppy, sequential", (b->loadbytes >> 6) * hz * 10 / 16 / b->loadlines, 1, "KB/s"); if (b->hdspeed) result("Hard disk read", b->hdspeed, 0, "KB/s"); report(); step(100, "READY"); starting = 0;
     if (!(CIAA(0) & 0x80)) { if (options(0)) demo(); }        /* fire held down: straight to it */
     menu();
 #endif

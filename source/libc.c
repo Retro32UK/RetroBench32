@@ -9,10 +9,12 @@ void *memmove(void *d, const void *s, size_t n) { char *a = d; const char *b = s
 void *memset(void *d, int c, size_t n) { char *a = d; while (n--) *a++ = c; return d; }
 int memcmp(const void *a, const void *b, size_t n) { const unsigned char *x = a, *y = b; for (; n--; x++, y++) if (*x != *y) return *x - *y; return 0; }
 void abort(void) { for (;;) *(volatile unsigned short *)0xdff180 = 0xf00; }
+#ifndef LOADER
 static char pool[2][1160 * 4] __attribute__((aligned(4))); static int turn;          /* libmad asks for two blocks and never gives them back in earnest */
 void *malloc(size_t n) { return n <= sizeof pool[0] ? memset(pool[turn++ & 1], 0, n) : 0; }
 void *calloc(size_t a, size_t b) { return malloc(a * b); }
 void free(void *p) { (void)p; }
+#endif
 #ifndef __mc68020__
 #define MULU(a, b) ({ u32 r_ = (a); __asm__("mulu.w %1,%0" : "+d"(r_) : "d"((unsigned short)(b))); r_; })     /* written with a *, gcc may call this function again */
 u32 __mulsi3(u32 a, u32 b) { u32 r = MULU(a, b); if ((a | b) >> 16) r += (MULU(a >> 16, b) + MULU(b >> 16, a)) << 16; return r; }

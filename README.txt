@@ -1,4 +1,4 @@
-RETROBENCH32  version 1.11
+RETROBENCH32  version 1.12
 ==========================
 Karl @ Retro32, retro32.com                 made with Claude Code
 
@@ -15,21 +15,22 @@ HARD DRIVES below.
 On an NTSC Amiga everything runs too, but the bottom lines of the pages are cut
 off.
 
-LOADING takes about half a minute from a real drive. The upper and the lower half
-of the screen have a colour each. If it stops, the two say where:
-  upper half   lower half
-  blue         black to white   loading the program
-  green        black to white   loading the film and other data
-  violet       black to white   loading the music
-  cyan         blue             unpacking the program
-  cyan         green            looking at cards and hard drives
-  cyan         violet           the system is gone, the machine is being set up
-  cyan         white            the program starts
-  red          blue             not enough free memory for the program
-  red          green            not enough free memory for the data
-  red          red              not enough chip memory
-  yellow       blue, green      the disk cannot be read; the lower colour is what
-               or violet        was being loaded, as above
+LOADING takes about half a minute from a real drive. A bar that particles fly
+to, a percentage and a line of text say how far it is:
+    0          looking for memory
+    1 to 89    loading the program, the data and the music, and unpacking
+   90          preparing the program
+   92          looking at cards and hard drives, while the system still runs
+   94          the system is switched off
+   95, 96      setting up the machine, and the processor
+   97          the program starts
+   98          timing the processor
+   99          listing what is in this Amiga
+If it stops, the screen says at how many per cent and why: how much memory was
+missing, the track and side that could not be read, or the number of the
+processor's fault and where. A picture of that is all that is needed to look
+into it. Before the bar is there: a red screen means no chip memory, a yellow one
+that the disk could not be read at all.
 
 THE TESTS
 Floppy             reading tracks one after another
@@ -70,9 +71,17 @@ RetroBench3D       everything is drawn by the processor, 320 x 200
                    fewer pictures
    The ring        400 triangles, flat, Gouraud shaded and environment mapped
    Landscape       a flight over hills (voxel space)
-   The score       from all five (harmonic mean): an A1200 as it was sold has
-                   100. The A1200 and the A500 it is compared with were measured
-                   in an emulator (Copperline), not on real machines
+   Ray tracing     a ball and three mirrors over polished tiles, with shadows and
+                   up to three reflections: first coarse, then finer
+   Path tracing    a room lit by its lamp and by the light that the walls throw
+                   back, one random path after the other
+                   Both use whole numbers only, no FPU, and time the tracing
+                   without the way to the screen. They are not in the score,
+                   so that it can be compared with that of 1.11
+   The score       from the scene, the three rings and the landscape (harmonic
+                   mean): an A1200 as it was sold has 100. The A1200 and the A500
+                   it is compared with were measured in an emulator (Copperline),
+                   not on real machines
 
 HARD DRIVES
 If there are any, a page comes up while the system is still running. Every

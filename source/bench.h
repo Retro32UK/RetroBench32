@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned long u32; typedef signed char s8; typedef short s16; typedef long s32;
 #define PMAX 6000
+struct ball { s16 c[3], inv; u32 rr; u16 shiny; };
+struct rays { struct ball ball[4]; s16 eye[3], sun[3]; u16 balls, turn; const u8 *lut, *gamma; const s16 (*sphere)[3]; };
 struct part { s16 x, y, z, tx, ty, tz; };
 /* everything that is compiled twice, for the 68000 and for the 68020 and later */
 struct cpu {
@@ -19,6 +21,8 @@ struct cpu {
     void (*tri)(u8 *pic, const s16 *a, const s16 *b, const s16 *c, const u8 *tex, int kind);       /* x, y, and shade or u and v; 0 flat, 1 Gouraud, 2 texture */
     void (*land)(u8 *pic, const u8 *map, int px, int py, int look, const short *sine);
     void (*poly)(u8 *pic, const s16 *p, int n, int col, int sub, const u8 *tex);        /* convex, clockwise; x, y, u, v; sub: how much darker, 128: nought is a hole */
+    u32 (*rayline)(u8 *pic, const struct rays *R, int y, int step, int first);
+    u32 (*pathline)(u8 *pic, u16 *sum, const struct rays *R, int y, int n, int step);        /* step: 4, 2 or 1; + 8: the even ones are there already */
     void (*c2pdark)(const u8 *src, u8 *dst, u32 plane, u32 pixels, u8 *had);
 };
 extern const struct cpu cpu_00, cpu_20;

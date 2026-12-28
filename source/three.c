@@ -2,7 +2,7 @@
    RetroBench3D: a ring of 400 triangles in three kinds of light, a flight over a landscape, and a score. Included by main.c. */
 #define RINGS 20
 #define SIDES 10
-static s16 rpos[RINGS * SIDES][3], rnor[RINGS * SIDES][3], rout[RINGS * SIDES][4], rz[RINGS * SIDES]; static u8 rtri[RINGS * SIDES * 2][3]; static u32 mark3d, fps3d[5];
+static s16 rpos[RINGS * SIDES][3], rnor[RINGS * SIDES][3], rout[RINGS * SIDES][4], rz[RINGS * SIDES]; static u8 rtri[RINGS * SIDES * 2][3]; static u32 mark3d, fps3d[5], raysps, pathsps;
 /* a picture of bytes to the planes; with 32 colours by way of the upper five bits */
 static void showbytes(u8 *p) { if (aga) BUFFERED(cpu->c2p(big, p, 8000, 8, 64000)); else { u32 *s = (u32 *)big, *d = (u32 *)(work + 72000); int i; for (i = 16000; i; i--) *d++ = *s++ >> 3 & 0x1f1f1f1f; cpu->c2p(work + 72000, p, 8000, 5, 64000); } }
 static void ringmake(void) { int i, k; for (i = 0; i < RINGS; i++) for (k = 0; k < SIDES; k++) { int n = i * SIDES + k, a = i * 1024 / RINGS, b = k * 1024 / SIDES; s32 r = COS(b), z = SN(b), d = 68 + (30 * r >> 15);

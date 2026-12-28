@@ -2,7 +2,7 @@
    The first page: what this Amiga is, and what to do with it. Included by main.c. */
 enum { G_CPU = 1, G_SOUND = 2, G_FILM = 4, G_CHIPS = 8, G_3D = 16 };
 static const struct { void (*run)(void); u8 sect, group; } TESTS[] = { { t_sys, 0, G_CPU }, { t_mem, 1, G_CPU }, { t_unpack, 2, G_CPU }, { t_c2p, 3, G_CPU }, { t_roto, 4, G_CPU }, { t_fpu, 5, G_CPU }, { t_tunnel, 5, G_CPU }, { t_fire, 5, G_CPU }, { t_mix, 6, G_SOUND }, { t_mp3, 7, G_SOUND }, { t_film, 10, G_FILM },
-    { t_blit, 30, G_CHIPS }, { t_bobs, 31, G_CHIPS }, { t_vec, 32, G_CHIPS }, { t_lines, 32, G_CHIPS }, { t_plasma, 32, G_CHIPS }, { t_idle, 33, G_CHIPS }, { t_copper, 34, G_CHIPS }, { t_planes, 35, G_CHIPS }, { t_sprites, 36, G_CHIPS }, { t_parts, 40, G_CHIPS }, { t_scene, 50, G_3D }, { t_flat, 50, G_3D }, { t_gouraud, 50, G_3D }, { t_envmap, 50, G_3D }, { t_land, 50, G_3D } };
+    { t_blit, 30, G_CHIPS }, { t_bobs, 31, G_CHIPS }, { t_vec, 32, G_CHIPS }, { t_lines, 32, G_CHIPS }, { t_plasma, 32, G_CHIPS }, { t_idle, 33, G_CHIPS }, { t_copper, 34, G_CHIPS }, { t_planes, 35, G_CHIPS }, { t_sprites, 36, G_CHIPS }, { t_parts, 40, G_CHIPS }, { t_rays, 50, G_3D }, { t_paths, 50, G_3D }, { t_scene, 50, G_3D }, { t_flat, 50, G_3D }, { t_gouraud, 50, G_3D }, { t_envmap, 50, G_3D }, { t_land, 50, G_3D } };
 #define ITEMS 9
 static void item(int i, int on) { static const char *const name[ITEMS] = { "RUN ALL TESTS", "PROCESSOR AND MEMORY", "SOUND AND MP3", "CDXL FILMS", "CUSTOM CHIPS AND PARTICLES", "RETROBENCH3D", "RESULTS", "PARTICLE DEMO", "HARDWARE, CARDS AND DRIVES" }; int y = 54 + i * 9; box(338, y - 1, 284, 9, on ? EDGE : PANEL); txt(352, y, name[i], on ? INK : i ? SOFT : GOLD); }
 static void results(int page) {

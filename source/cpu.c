@@ -171,4 +171,5 @@ static void poly(u8 *pic, const s16 *p, int n, int col, int sub, const u8 *tex) 
                 if (sub & 128) do { u8 c = tex[(v & 0x7f00) >> 1 | (u >> 8 & 127)]; if (c) *d = c - s; d++; u += du; v += dv; } while (--w); else do { *d++ = tex[(v & 0x7f00) >> 1 | (u >> 8 & 127)] - s; u += du; v += dv; } while (--w); } } }
         xl += dl; xr += dr; ul += dul; ur += dur; vl += dvl; vr += dvr; }
 }
-const struct cpu cpu_set = { c2p, roto, unpack, mix, mp3, glow, splat, warp, fall, chaos, tunnel, fire, tri, land, poly, c2pdark };
+#include "rays.c"
+const struct cpu cpu_set = { c2p, roto, unpack, mix, mp3, glow, splat, warp, fall, chaos, tunnel, fire, tri, land, poly, rayline, pathline, c2pdark };

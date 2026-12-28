@@ -57,9 +57,10 @@ static void drives(void) {
 
 static void three(void) {      /* what the 3D tests found, and in what kind of Amiga */
     static const char *const nm[5] = { "The Retro32 scene", "Flat shaded", "Gouraud shaded", "Environment map", "Landscape" }; static const u8 from[5] = { 4, 0, 1, 2, 3 }; int i, y; char l[64], *o; const int V = 136;
-    for (i = 0; i < NB; i++) bars[i].v = 0, barpx[i] = 336, bars[i].y = 170, bars[i].c = COOL; panel(8, 34, 304, 104, "RETROBENCH3D SCORE"); panel(328, 34, 304, 104, "PICTURES PER SECOND, 320 x 200");
+    for (i = 0; i < NB; i++) bars[i].v = 0, barpx[i] = 336, bars[i].y = 170, bars[i].c = COOL; panel(8, 34, 304, 104, "RETROBENCH3D SCORE"); panel(328, 34, 304, 104, "PICTURES, RAYS AND PATHS A SECOND");
     if (mark3d) { num(l, mark3d, 0); big2(32, 60, l, INK, 3); o = put(l, "x "); o = num(o, mark3d, 2); put(o, " an A1200 as it was sold"); txt(24, 102, l, INK); o = put(l, "x "); o = num(o, mark3d * 100 / A500MARK, 2); put(o, " an A500 with 1 MB"); txt(24, 113, l, INK); } else txt(24, 66, "Not measured yet", GOLD);
-    txt(24, 126, "Drawn by the processor. A1200 = 100", SOFT); for (i = 0; i < 5; i++) { u32 v = fps3d[from[i]]; y = 58 + i * 15; txt(344, y, nm[i], i ? SOFT : INK); if (v) { num(l, v, 2); right(616, y, l, i ? INK : GOLD); } else right(616, y, "-", SOFT); }
+    txt(24, 126, "Drawn by the processor. A1200 = 100", SOFT); for (i = 0; i < 5; i++) { u32 v = fps3d[from[i]]; y = 54 + i * 11; txt(344, y, nm[i], i ? SOFT : INK); if (v) { num(l, v, 2); right(616, y, l, i ? INK : GOLD); } else right(616, y, "-", SOFT); }
+    for (i = 0; i < 2; i++) { u32 v = i ? pathsps : raysps; y = 112 + i * 11; txt(344, y, i ? "Path tracing (not in score)" : "Ray tracing (not in score)", SOFT); if (v) num(l, v, 0); else put(l, "-"); right(616, y, l, INK); }
     panel(8, 146, 624, 90, "MEASURED ON"); y = 165;
 #define ROW(t) (txt(24, y, t, SOFT), txt(V, y, l, INK), y += 10)
     put(l, HW[0].is); ROW("System"); o = put(l, HW[1].is); o = put(o, fpu ? ", with FPU" : ", no FPU"); ROW("Processor"); o = put(l, aga ? "AGA" : W16(4) & 0x2000 ? "ECS" : "OCS"); o = put(o, hz == 50 ? ", PAL" : ", NTSC"); o = put(o, "   Kickstart "); kick(o); ROW("Chips, system");

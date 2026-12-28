@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   The second part of the loader. The boot block has put it into chip memory; it gets everything else from the disk and shows how far it is:
+   a number, what it is doing, and a bar that particles fly to. If something goes wrong it says what. No address in here may be absolute
+   (gcc -mpcrel): nobody relocates it. */
+typedef unsigned char u8; typedef signed char s8; typedef unsigned short u16; typedef short s16; typedef unsigned long u32; typedef long s32;
+#include "b/barfont.h"
+#include "bar.h"
+#define W16(r) (*(volatile u16 *)(0xdff000 + (r)))
+#define W32(r) (*(volatile u32 *)(0xdff000 + (r)))
+struct boot { u8 *chip, *assets, *fast; u32 fastsize, attn, loadlines, loadbytes; u8 *main; u32 songsize, freechip, freefast, chipok; u8 *song; u32 hdspeed; const char *hdname; };
+struct io { u32 succ, pred; u8 type, pri; char *nm; u32 port; u16 len; u32 device, unit; u16 command; u8 flags; s8 error; u32 actual, length; void *data; u32 offset; } __attribute__((packed, aligned(2)));
+struct server { u32 succ, pred; u8 type, pri; const char *name; void *data; void *code; } __attribute__((packed, aligned(2)));
+extern void unpack_(const u8 *from, u8 *to); extern void frame_(void);
+static u32 exec; static struct boot *bt; static struct io *disk; static u8 *plane; static struct server server;
+static s32 call(int off, u32 d0_, u32 d1_, void *a0_, void *a1_) {
+    register u32 d0 __asm__("d0") = d0_; register u32 d1 __asm__("d1") = d1_; register void *a0 __asm__("a0") = a0_; register void *a1 __asm__("a1") = a1_; register void *a2 __asm__("a2") = (void *)(exec + off);
+    __asm__ volatile("move.l %%a6,-(%%sp)\n move.l %5,%%a6\n jsr (%4)\n move.l (%%sp)+,%%a6" : "+d"(d0), "+d"(d1), "+a"(a0), "+a"(a1) : "a"(a2), "d"(exec) : "memory", "cc"); return d0;
+}
+/* --- the particles. The bar is 256 x 16, half of its points are set when it is full */
+#define DOTS 2048
+#define POOL 36
+#define LIFE 28
+#define BARX 32
+#define BARY 140
+static struct fly { s16 x, y, dx, dy; u16 k; } fly[POOL]; static u16 old[POOL + 12]; static u8 oldbit[POOL + 12];      /* two by two points each */ static s16 olds;
+static volatile s16 target, still; static s16 pool, sparks;      /* fewer on a 68000: loading comes first */ static s16 settled, sent; static u16 seed; static volatile u16 shown; static u16 row[256];
+static u16 rnd(void) { seed = seed * 25173 + 13849; return seed >> 3 ^ seed << 5; }
+static void place(int i, s16 *x, s16 *y) { s16 c = i >> 3; *x = BARX + c; *y = BARY + (((i & 7) * 7 + c * 5) & 15); }
+static void settle(void) { s16 x, y; place(settled++, &x, &y); plane[row[y] + (x >> 3)] |= 0x80 >> (x & 7); }
+static void light(s16 x, s16 y) { u16 at; u8 bit; if ((u16)x >= 320 || (u16)y >= 255) return; at = row[y] + (x >> 3); bit = 0xc0 >> (x & 7); plane[10240 + at] |= bit; plane[10280 + at] |= bit; old[olds] = at; oldbit[olds++] = bit; }
+static void dark(void) { u8 *p = plane + 10240; while (olds) olds--, p[old[olds]] &= ~oldbit[olds], p[old[olds] + 40] &= ~oldbit[olds]; }
+void frame(void) {              /* 50 times a second, called by the system */
+    s16 i; if (still) return; W32(0x80) = (u32)bt->chip + BARCOP; W16(0x96) = 0x0020; shown++; if (pool < POOL && shown & 1) return; dark();
+    for (i = 0; i < pool; i++) { struct fly *f = fly + i;
+        if (!f->k) { if (sent < target && ((shown + i) & 1) == 0) { place(sent++, &f->x, &f->y); f->dx = (s16)(rnd() & 511) - 256; f->dy = (s16)(rnd() & 255) - 128; f->k = LIFE; } else continue; }
+        if (pool < POOL) f->k--; if (!--f->k) { if (settled < sent) settle(); continue; }
+        { s16 a = f->k * f->k * 21 >> 6, s = f->k * (LIFE - f->k); light(f->x + ((s32)f->dx * a >> 8) + ((s32)f->dy * s >> 8), f->y + ((s32)f->dy * a >> 8) - ((s32)f->dx * s >> 9)); } }
+    /* the bar may not be behind the number: more than the air can hold go straight to their places */
+    if (target - sent > pool * 2) { for (i = 0; i < 40 && sent < target; i++) sent++; } { s16 air = 0; for (i = 0; i < pool; i++) air += fly[i].k != 0; for (i = 0; i < 48 && settled + air < sent; i++) settle(); }
+    if (settled > 64) for (i = 0; i < sparks; i++) { s16 x, y; place((u16)rnd() % (u16)settled, &x, &y); light(x, y); }
+}
+static int percent, gone; static char what[41];
+void stage(int p, const char *t) {       /* also when the system is gone: then nobody else draws */
+    percent = p; target = (s32)p * DOTS / 100; barpercent(plane, p); if (t) { bartext(plane, BARLINE1, 1, t); barput(what, t); }
+    if (gone) { s16 i; dark(); for (i = 0; i < POOL; i++) fly[i].k = 0; while (settled < target) settle(); sent = settled; }
+}
+static void stop(const char *t, const char *more) { char l[60], *o = barput(l, "STOPPED AT "); o = barnum(o, percent); barput(o, "%"); still = 1; bartext(plane, 126 - 6, 1, l); bartext(plane, BARLINE1, 1, t); bartext(plane, BARLINE2, 1, more); bartext(plane, BARLINE2 + 14, 1, what); for (;;) { W32(0x80) = (u32)bt->chip + BARCOP; } }
+void fault(int n) { char l[40]; barnum(barput(l, "PROCESSOR FAULT "), n); stop(l, "WHILE THE MACHINE WAS BEING SET UP"); }
+static void screen(void) {
+    u16 *c = (u16 *)(bt->chip + BARCOP); int i; static const u16 key[16] = { 0x36c, 0x48d, 0x59e, 0x6ae, 0x7bf, 0x8bf, 0x9af, 0xa9f, 0xa8f, 0xb7e, 0xc6d, 0xc5c, 0xb4b, 0xa3a, 0x929, 0x818 };
+#define MV(r, v) *c++ = r, *c++ = v
+    for (i = 0; i < 256; i++) row[i] = i * 40;
+    MV(0x8e, 0x2c81); MV(0x90, 0x2cc1); MV(0x92, 0x38); MV(0x94, 0xd0); MV(0x102, 0); MV(0x104, 0); MV(0x108, 0); MV(0x10a, 0); MV(0x1fc, 0); MV(0x106, 0x0c00); MV(0x10c, 0x11); for (i = 0; i < 8; i++) { MV(0x142 + i * 8, 0); }
+    MV(0xe0, (u32)plane >> 16); MV(0xe2, (u32)plane); MV(0xe4, (u32)(plane + 10240) >> 16); MV(0xe6, (u32)(plane + 10240)); MV(0x180, 0x103); MV(0x182, 0xfff); MV(0x184, 0x7cf); MV(0x186, 0xfff); MV(0x100, 0x2200);
+    MV((0x2c + BARY - 5) << 8 | 7, 0xfffe); MV(0x182, 0x46a); for (i = 0; i < 16; i++) { MV((0x2c + BARY + i) << 8 | 7, 0xfffe); MV(0x182, key[i]); } MV((0x2c + BARY + 18) << 8 | 7, 0xfffe); MV(0x182, 0x46a); MV((0x2c + BARY + 24) << 8 | 7, 0xfffe); MV(0x182, 0xbcd); *c++ = 0xffff; *c++ = 0xfffe;
+    for (i = 0; i < 34; i++) plane[row[BARY - 4] + 3 + i] = plane[row[BARY + 19] + 3 + i] = 255; for (i = BARY - 4; i < BARY + 20; i++) plane[row[i] + 3] |= 0x80, plane[row[i] + 36] |= 1;
+    bartext(plane, 36, 2, TITLE); bartext(plane, 232, 1, "KARL @ RETRO32   RETRO32.COM"); W32(0x80) = (u32)bt->chip + BARCOP; W16(0x88) = 0; W16(0x96) = 0x0020; W16(0x96) = 0x8380;
+}
+/* --- the loading */
+static u32 largest(u32 kind) { return call(-216, 0, kind | 0x20000, 0, 0); }
+static u8 *want(u32 bytes, const char *t) { u32 p = call(-198, bytes + 16, 0x10000, 0, 0); char l[60], *o; if (p) return (u8 *)((p + 7) & ~7UL); o = barnum(l, (bytes + 1023) >> 10); o = barput(o, " KB NEEDED, LARGEST PIECE "); o = barnum(o, largest(0) >> 10); barput(o, " KB"); stop(t, l); return 0; }
+static u32 total, had;
+#define SECOND 0x38200         /* two pieces of chip memory in turn: the drive fills one while the other is copied */
+static void ask(u8 *buf, u32 from, u32 n) { disk->command = 2; disk->flags = 0; disk->length = n; disk->data = buf; disk->offset = from; call(-462, 0, 0, 0, disk); }
+static void fetch(u8 *to, u32 from, u32 n) {        /* by way of chip memory: older Kickstarts load nowhere else */
+    int w = 0; u32 k = n < CHUNK ? n : CHUNK; ask(bt->chip, from, k);
+    while (n) { u32 i, *a = (u32 *)(bt->chip + (w ? SECOND : 0)), *b = (u32 *)to, more; int again = 0; call(-474, 0, 0, 0, disk);
+        while (disk->error) { s8 e = disk->error; u32 t = (from + disk->actual) / 5632; if (++again == 4) { char l[60], *o = barput(l, "TRACK "); o = barnum(o, t >> 1); o = barput(o, t & 1 ? ", LOWER SIDE" : ", UPPER SIDE"); o = barput(o, ", ERROR "); barnum(o, (u8)e); stop("THE DISK CANNOT BE READ", l); }
+            disk->command = 5; call(-456, 0, 0, 0, disk); ask((u8 *)a, from, k); call(-474, 0, 0, 0, disk); }
+        n -= k; from += k; more = n < CHUNK ? n : CHUNK; w ^= 1; if (more) ask(bt->chip + (w ? SECOND : 0), from, more);
+        for (i = k >> 2; i; i--) *b++ = *a++; to += k; had += k; k = more; { int p = 1 + had * 88 / total; if (p != percent) stage(p, 0); } }
+}
+static u32 lines(void) { u32 a = *(volatile u8 *)0xbfea01, b = *(volatile u8 *)0xbfe901, c = *(volatile u8 *)0xbfe801; return a << 16 | b << 8 | c; }
+void load(struct boot *b, u32 sys, struct io *own) {
+    u32 n, at = BOOTLOAD, t; bt = b; exec = sys; disk = own; plane = b->chip + BARPLANE; seed = 4711; pool = b->attn & 2 ? POOL : 24; sparks = b->attn & 2 ? 10 : 3; screen(); stage(0, "LOOKING FOR MEMORY");
+    server.type = 2; server.pri = -20; server.name = "RetroBench32"; server.code = (void *)frame_; call(-168, 5, 0, 0, &server);
+    b->main = want(MAINSIZE, "NOT ENOUGH MEMORY FOR THE PROGRAM"); b->assets = want(ASSETSIZE, "NOT ENOUGH MEMORY FOR THE DATA");
+    for (n = SONGSIZE; n; n = n == SONGLESS ? 0 : SONGLESS) if ((t = call(-198, n + 8, 0x10000, 0, 0))) { b->song = (u8 *)((t + 7) & ~7UL); break; } b->songsize = n;       /* 30 seconds of music, or only the tune and how it begins, or none */
+    for (n = 2097152; n >= 65536; n >>= 1) if ((t = call(-198, n, 4, 0, 0))) { b->fast = (u8 *)t; b->fastsize = n; break; }      /* memory that is not chip memory, if there is any */
+    total = MAINLOAD + ASSETSIZE + b->songsize;
+    stage(1, "LOADING THE PROGRAM"); fetch(b->chip + 0x8000, at, MAINLOAD); at += MAINLOAD;
+    stage(percent, "UNPACKING THE PROGRAM"); unpack_(b->chip + 0x8000, b->main);
+    stage(percent, "LOADING THE DATA"); t = lines(); fetch(b->assets, at, ASSETSIZE); at += ASSETSIZE; b->loadlines = (lines() - t) & 0xffffff; b->loadbytes = ASSETSIZE;     /* long enough to time the drive */
+    if (b->songsize) { stage(percent, "LOADING THE MUSIC"); fetch(b->song, at, b->songsize); } disk->command = 9; disk->length = 0; call(-456, 0, 0, 0, disk);
+    stage(90, "PREPARING THE PROGRAM"); { u8 *p = b->main; u16 *r = (u16 *)(p + IMAGESIZE); u16 d; while ((d = *r++)) { p += d; if (d != 0xfffe) *(u32 *)p += (u32)b->main; } { u32 *z = (u32 *)(b->main + IMAGESIZE); for (n = (MAINSIZE - IMAGESIZE) / 4; n; n--) *z++ = 0; } }
+    if (*(u16 *)(sys + 20) >= 37) call(-636, 0, 0, 0, 0);
+#ifdef HD
+    stage(92, "LOOKING AT CARDS AND DRIVES"); for (n = shown; (u16)(shown - n) < 2; ) ; still = 1; ((void (*)(struct boot *, u32, struct io *))(b->main + 4))(b, sys, own); W32(0x80) = (u32)b->chip + BARCOP; still = 0;
+#endif
+    stage(94, "SWITCHING THE SYSTEM OFF"); for (n = shown; (u16)(shown - n) < 12; ) ; call(-174, 5, 0, 0, &server); gone = 1; stage(94, 0);
+}
