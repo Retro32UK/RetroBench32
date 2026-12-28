@@ -24,7 +24,7 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TW 80
 #define TH 128
 #define COPSIZE 2048
-#define VERSION "1.15"
+#define VERSION "1.16"
 #define WORK 0x4000
 #define WORKSIZE 0x28000
 #define EXTRA (WORK + WORKSIZE)       /* 80 KB more */

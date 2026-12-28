@@ -1,4 +1,4 @@
-RETROBENCH32  version 1.15
+RETROBENCH32  version 1.16
 ==========================
 Karl @ Retro32, retro32.com                 made with Claude Code
 
@@ -384,13 +384,12 @@ ask for an upgrade there; this disk sets its clock as the cpuspeed of December
   - WE ARE NOT RESPONSIBLE FOR A "TERRIBLE FIRE" ON YOUR TERRIBLEFIRE CARD. Make
     sure that you have enough cooling and that you know what you are doing. The
     disk asks you to confirm this before it sets anything above 50 MHz
-  - There is a stability test before the speed is yours. First 3 seconds at the
-    present speed, then 3 seconds at every step on the way up, then 20 seconds at
-    the speed you chose: unpacking, multiplying, dividing, the FPU if there is
+  - The speed you choose is set at once, without steps in between, and then tested
+    there for 20 seconds: unpacking, multiplying, dividing, the FPU if there is
     one, fast and chip memory, all with known results. One wrong bit, or ESC,
     takes it back to 50 MHz
   - 20 seconds are a start, not a proof. RUN ALL TESTS afterwards is a longer one
-  - If it freezes, that step is too fast: switch off and on. A reset also brings
+  - If it freezes, that speed is too fast: switch off and on. A reset also brings
     back 50 MHz
   - Hard drives are safe from it: once the menu is there, nothing is written to
     any drive any more

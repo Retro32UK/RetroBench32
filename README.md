@@ -65,9 +65,9 @@ The names of your drives' partitions (up to 6 letters) and the kind of cards are
 **Processor speed (overclock)** is in the menu if a TerribleFire card whose clock can be set is there: TF360 and TF1260 (products 130 and 131), 50 to 100 MHz in 11 steps (50, 58.3, 60, 62.5, 66.7, 75, 78.1, 80, 83.3, 93.8 and 100), and TF4060 (product 148), 50 to 100 MHz in 13 steps. The TerribleFire flame beside "THIS AMIGA" appears for every TerribleFire card that announces itself. Product 130 is a card with the firmware of 2021. Newer versions of cpuspeed only ask for an upgrade there; this disk sets its clock as the cpuspeed of December 2021 does, which was made for it. Cards older than that (129) are left alone.
 
 - **We are not responsible for a "Terrible Fire" on your TerribleFire card.** Make sure that you have enough cooling and that you know what you are doing. The disk asks you to confirm this before it sets anything above 50 MHz
-- There is a stability test before the speed is yours. First 3 seconds at the present speed, then 3 seconds at every step on the way up, then 20 seconds at the speed you chose: unpacking, multiplying, dividing, the FPU if there is one, fast and chip memory, all with known results. One wrong bit, or ESC, takes it back to 50 MHz
+- The speed you choose is set at once, without steps in between, and then tested there for 20 seconds: unpacking, multiplying, dividing, the FPU if there is one, fast and chip memory, all with known results. One wrong bit, or ESC, takes it back to 50 MHz
 - 20 seconds are a start, not a proof. RUN ALL TESTS afterwards is a longer one
-- If it freezes, that step is too fast: switch off and on. A reset also brings back 50 MHz
+- If it freezes, that speed is too fast: switch off and on. A reset also brings back 50 MHz
 - Hard drives are safe from it: once the menu is there, nothing is written to any drive any more
 
 What was measured before is forgotten, so that results of two speeds are never mixed, and the ranking shows such results as overclocked. The setting is gone after a reset: for your Workbench use cpuspeed from TerribleFire's own tools, https://github.com/terriblefire/tftools, which this follows. It has been tested with an imitation of the cards, not yet on a real one.

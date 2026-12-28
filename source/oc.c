@@ -46,13 +46,12 @@ static const char *stable(u32 right_, int secs) {       /* 0: all was right */
     do { if (sums() != right_) return "WRONG RESULT: back to 50 MHz."; if (!memory()) return "MEMORY ERROR: back to 50 MHz."; if (input() & I_BACK) return "Stopped: back to 50 MHz."; d = (now() - t) / (E / 100) * 380 / (secs * 100); box(242, 213, d > 380 ? 380 : d, 6, GOLD); } while (now() - t < SECS(secs)); return 0;
 }
 static void saying(const char *a) { box(240, 200, 384, 9, PANEL); txt(240, 200, a, INK); }
-static const char *climb(int to) {      /* step by step, each tested before the next */
-    int i = tfnow(); char l[60], *o; const char *bad; u32 right_; saying("Testing at the present speed ..."); right_ = sums(); if ((bad = stable(right_, 3))) { tfset(0); return bad; } if (i >= STEPS) i = 0;
-    txt(240, 223, "If it freezes it is too fast: switch off and on", SOFT);
-    while (i != to) { i = to > i ? i + 1 : to; if (tfproduct <= 131 && (i == 5 || i == 6) && i != to) continue;      /* the card's own speedtest leaves these two out */
-        o = put(l, i == to ? "Stability test at " : "On the way: "); o = mhzname(o, i); put(o, " ..."); saying(l); sputs("#O set "); mhzname(l, i); sputs(l); sputs("\r\n"); { u32 f = frames; while (frames - f < 10) ; }
-        tfset(i); if (tfnow() != i) { tfset(0); return "The card did not take it: back to 50 MHz."; } if ((bad = stable(right_, i == to && i ? 20 : 3))) { tfset(0); return bad; } }
-    return i ? "STABLE for 20 seconds. Now RUN ALL TESTS." : "Back at 50 MHz.";
+static const char *change(int to) {     /* straight to the speed that was chosen, as cpuspeed does it, then tested there */
+    char l[60], *o; const char *bad; u32 right_; saying("Setting the speed ..."); right_ = sums();
+    if (to) txt(240, 223, "If it freezes it is too fast: switch off and on", SOFT);
+    o = put(l, "Stability test at "); o = mhzname(o, to); put(o, " ..."); if (to) saying(l); sputs("#O set "); mhzname(l, to); sputs(l); sputs("\r\n"); { u32 f = frames; while (frames - f < 10) ; }
+    tfset(to); if (tfnow() != to) { tfset(0); return "The card did not take it: back to 50 MHz."; } if (!to) return "Back at 50 MHz.";
+    if ((bad = stable(right_, 20))) { tfset(0); return bad; } return "STABLE for 20 seconds. Now RUN ALL TESTS.";
 }
 static void forget(void) {      /* what was measured at the other speed */
     int i, k; for (i = k = 0; i < nr; i++) if ((R[i].name[0] == 'F' && R[i].name[2] == 'o') || (R[i].name[0] == 'H' && R[i].name[1] == 'a')) R[k++] = R[i]; nr = k;
@@ -76,8 +75,8 @@ static void tfspeed(void) {
         txt(240, 54, "This runs the processor faster than it was sold", INK);
         txt(240, 64, "for. At your own risk: it gets hotter, needs a", INK);
         txt(240, 74, "cooler, and not every one can do it.", INK);
-        txt(240, 89, "Every step on the way up is tested first, then", SOFT);
-        txt(240, 99, "20 seconds at the speed you chose. A mistake", SOFT);
+        txt(240, 89, "The speed you choose is set at once, and then", SOFT);
+        txt(240, 99, "tested for 20 seconds. A mistake, or ESC,", SOFT);
         txt(240, 109, "takes it back to 50 MHz, and so does a reset.", SOFT);
         txt(240, 124, "Your drives are safe, nothing is written to them", SOFT);
         txt(240, 134, "from here on.", SOFT);
@@ -88,7 +87,7 @@ static void tfspeed(void) {
         for (;;) { u32 f = frames; while (frames == f) ; e = input(); i = at; if (e & I_UP) at = at ? at - 1 : STEPS - 1; if (e & I_DOWN) at = at == STEPS - 1 ? 0 : at + 1; if (i != at) { int k = i; ROW2(k); ROW2(at); } if (e & (I_GO | I_BACK)) break; }
         if (!(e & I_GO)) break; if (at && !yes) { yes = warned(); continue; }
 set:
-        say = climb(at); forget(); at = tfnow(); if (at >= STEPS) at = 0;
+        say = change(at); forget(); at = tfnow(); if (at >= STEPS) at = 0;
         overclocked = tfnow() > 0; look(); nhw = 0; report(); sputs("#O "); sputs(say); sputs("\r\n");
     }
     released();
