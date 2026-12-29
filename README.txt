@@ -1,4 +1,4 @@
-RETROBENCH32  version 1.19
+RETROBENCH32  version 1.20
 ==========================
 Karl @ Retro32, retro32.com                 made with Claude Code
 

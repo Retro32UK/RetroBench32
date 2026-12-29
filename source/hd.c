@@ -78,14 +78,15 @@ static void inventory(u32 expansion) {
    resource with the Pi's device tree, or counters no Motorola processor has (main.c); the older software for it: a card and a device of its own */
 static int listed(int list, const char *n) { u32 p; int hit = 0; call(exec, -132, 0, 0, 0, 0); for (p = L(exec + list); L(p); p = L(p)) if (L(p + 10) && same(*(char **)(p + 10), n)) hit = 1; call(exec, -138, 0, 0, 0, 0); return hit; }
 static int runson(void) {
-    int i; for (i = 0; i < known.boards; i++) { if (known.board[i].maker == 5192 && known.board[i].product > 1) return ON_COPPERLINE; if (known.board[i].maker == 2011 && known.board[i].product == 107) return ON_PISTORM; }
+    int i; if (listed(350, "bmhd.device")) return ON_PI4000;      /* Pi4000: Emu68 without an Amiga around it, the chips are emulated too. This is its own hard disk driver, always there */
+    for (i = 0; i < known.boards; i++) { if (known.board[i].maker == 5192 && known.board[i].product > 1) return ON_COPPERLINE; if (known.board[i].maker == 2011 && known.board[i].product == 107) return ON_PISTORM; }
     if (resource("devicetree.resource") || listed(350, "pi-scsi.device") || listed(350, "brcm-sdhc.device") || listed(350, "brcm-emmc.device")) return ON_PISTORM;
     if (resource("uae.resource") || listed(378, "uae.library") || listed(350, "uaehf.device") || listed(350, "uaescsi.device") || *(volatile u16 *)0xf0ff60 == 0xa00e) return ON_UAE; return *(volatile u32 *)0xf0ff60 == 0x4eb900f0 ? ON_COPPERLINE : ON_UNKNOWN;
 }
 static void hostname(void) {       /* more about it: the Pi's model out of its device tree (devicetree.resource: DT_OpenKey, DT_FindProperty, DT_GetPropLen, DT_GetPropValue), the version of UAE */
-    u32 r, p; int i, n = 0; const char *s = 0; char c; if (known.on == ON_PISTORM && (r = call(exec, -498, 0, 0, 0, "devicetree.resource"))) { if ((p = call(r, -6, 0, 0, "/", 0)) && (p = call(r, -24, 0, 0, (void *)p, "model"))) { n = call(r, -36, 0, 0, (void *)p, 0); s = (const char *)call(r, -48, 0, 0, (void *)p, 0); } }
+    u32 r, p; int i, n = 0; const char *s = 0; char c, *to = known.host; if (known.on == ON_PI4000) to = say(to, "Pi4000"); if ((known.on == ON_PISTORM || known.on == ON_PI4000) && (r = call(exec, -498, 0, 0, 0, "devicetree.resource"))) { if ((p = call(r, -6, 0, 0, "/", 0)) && (p = call(r, -24, 0, 0, (void *)p, "model"))) { n = call(r, -36, 0, 0, (void *)p, 0); s = (const char *)call(r, -48, 0, 0, (void *)p, 0); if (known.on == ON_PI4000) { *to++ = ' '; if (n > 13 && s[0] == 'R' && s[9] == ' ' && s[10] == 'P') { s += 13; n -= 13; } } } }      /* without "Raspberry Pi ", there is not room for all of it */
     else if (known.on == ON_UAE && (r = call(exec, -498, 0, 0, 0, "uae.resource"))) { s = *(const char **)(r + 24); n = 39; if (!s) return; if (s[0] == 'U' && s[4] == 'r') { char *o = say(known.host, "UAE "); s += 13; for (i = 0; i < 12 && ((c = s[i]) == '.' || (c >= '0' && c <= '9')); i++) *o++ = c; *o = 0; return; } }
-    if (s) for (i = 0; i < 39 && i < n && s[i]; i++) known.host[i] = s[i] >= 32 && s[i] < 127 ? s[i] : '-';
+    if (s) for (i = 0; to < known.host + 39 && i < n && s[i]; i++) *to++ = s[i] >= 32 && s[i] < 127 ? s[i] : '-';
 }
 static int isnode(u32 p) { return p > 1024 && !(p & 1); }
 static int disk(const char *n) { for (; *n; n++) { char a = n[0] | 32, b = n[1] ? n[1] | 32 : 0, c = b && n[2] ? n[2] | 32 : 0; if ((a == 's' && b == 'c' && c == 's') || (a == 'i' && b == 'd' && c == 'e') || (a == 'a' && b == 't' && c == 'a') || (a == 'n' && b == 'v' && c == 'm') || (a == 'u' && b == 'a' && c == 'e')) return 1; } return 0; }

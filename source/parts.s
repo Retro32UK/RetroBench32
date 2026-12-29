@@ -3,7 +3,7 @@
 | Turns every particle about two axes, projects it and sets its dot; the ones near the eye are 2 x 2. For any 680x0.
 	.text
 	.globl	particles,particles256,dhry,adds,chipmode
-	.macro	PART glide cy high
+	.macro	PART glide cy high fat=1
 	move.w	(%a0)+,%d0			| x
 	move.w	(%a0)+,%d1			| y
 	move.w	(%a0)+,%d2			| z
@@ -71,6 +71,7 @@
 	lea	(%a1,%d4.w),%a4
 	not.w	%d3
 	bset	%d3,(%a4)
+	.if	\fat
 	tst.w	%d0
 	bpl.s	8f
 	bset	%d3,40(%a4)			| near: four dots
@@ -82,6 +83,7 @@
 	addq.l	#1,%a4
 7:	bset	%d3,(%a4)
 	bset	%d3,40(%a4)
+	.endif
 8:	subq.l	#1,%d7
 	.endm
 particles:
@@ -127,8 +129,13 @@ particles256:
 	bne.s	1b
 2:	tst.l	68(%sp)
 	beq	5f
+	cmp.l	#2,68(%sp)
+	beq	4f
 3:	PART	1 128 254
 	bne	3b
+	bra	9f
+4:	PART	1 128 254 0			| letters: dots of one size, or a word would be fat at one end
+	bne	4b
 	bra	9f
 5:	PART	0 128 254
 	bne	5b
