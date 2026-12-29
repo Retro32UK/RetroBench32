@@ -43,21 +43,26 @@ static const char *const QRKEY[] = { "Clock", "CK", "Dhrystones", "DH", "MIPS", 
 static char qrtext[QRROOM + 1];
 static char *upper(char *o, const char *s, int n) { for (; *s && n--; s++) { int c = *s >= 'a' && *s <= 'z' ? *s - 32 : *s; *o++ = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || c == '.' ? c : '-'; } *o = 0; return o; }
 static void qrfill(void) {
-    char tail[420], *t = tail, *o = qrtext, one[40], *q; int i, k; u32 a = (u32)_image; const char *m = HW[0].is; tail[0] = 0;
-    for (i = 0; i < nr; i++) { for (k = 0; QRKEY[k]; k += 2) { const char *x = QRKEY[k], *y = R[i].name; while (*x && *x == *y) x++, y++; if (!*x && !*y) break; } if (!QRKEY[k]) { sputs("#Q? "); sputs(R[i].name); sputs("\r\n"); continue; } if (t - tail > (int)sizeof tail - 14) break; t = put(t, QRKEY[k + 1]); t = num(t, R[i].value, R[i].dec); }
+    char tail[QRROOM], *t = tail, *o = qrtext, one[40], *q; int i, k; u32 a = (u32)_image; const char *m = HW[0].is, *full; tail[0] = 0;
     o = put(o, RANK VERSION "+A"); if (m[0] == 'A') m += 6; else m = "AGA"; for (i = 0; m[i] && m[i] != ',' && i < 12; i++) if (m[i] != ' ') o = upper(o, m + i, 1);
     o = put(o, "+680"); o = num(o, cpukind == 5 ? 60 : cpukind * 10, 0); if (!cpukind) *o++ = '0'; if (fpu) *o++ = 'F'; o = put(o, "+MHZ"); o = num(o, (mhz + 5) / 10, 1); if (overclocked) o = put(o, "+OC"); if (cpukind == 5) { o = put(o, "+REV"); o = num(o, pcr() >> 8 & 255, 0); } *o++ = '+'; o = put(o, aga ? "AGA" : W16(4) & 0x2000 ? "ECS" : "OCS"); o = put(o, hz == 50 ? "+PAL+KS" : "+NTSC+KS"); { int v, r; romversion(&v, &r); o = num(o, v, 0); *o++ = '.'; o = num(o, r, 0); }
-    if (known.on) o = put(o, known.on == ON_UAE ? "+EM-UAE" : known.on == ON_COPPERLINE ? "+EM-COPPERLINE" : "+EM-PISTORM"); if (known.host[0]) { o = put(o, "+HOST-"); o = upper(o, known.host, 30); } if (uncached) o = put(o, "+IC-OFF"); if (unsteady) o = put(o, "+UNSTEADY"); o = put(o, "+CHIP"); o = num(o, memsize(1), 0); o = put(o, "+FAST"); o = num(o, memsize(0), 0); o = put(o, a < 0x200000 ? "+IN-CHIP" : a >= 0xc00000 && a < 0xe00000 ? "+IN-SLOW" : "+IN-FAST"); o = put(o, cached > 0 ? "+DC-ON" : cached < 0 ? "+DC-OFF" : "+DC-NONE");
+    if (known.on) o = put(o, known.on == ON_UAE ? "+EM-UAE" : known.on == ON_COPPERLINE ? "+EM-COPPERLINE" : known.on == ON_OTHER ? "+EM-OTHER" : "+EM-PISTORM"); if (known.host[0]) { o = put(o, "+HOST-"); o = upper(o, known.host, 30); } if (uncached) o = put(o, "+IC-OFF"); if (unsteady) o = put(o, "+UNSTEADY"); o = put(o, "+CHIP"); o = num(o, memsize(1), 0); o = put(o, "+FAST"); o = num(o, memsize(0), 0); o = put(o, a < 0x200000 ? "+IN-CHIP" : a >= 0xc00000 && a < 0xe00000 ? "+IN-SLOW" : "+IN-FAST"); o = put(o, cached > 0 ? "+DC-ON" : cached < 0 ? "+DC-OFF" : "+DC-NONE");
+    /* the results, as many as there is room for: first the 3D score, without which there is no overall score. A fast Amiga has long figures: those of a
+       thousand and more do without what is behind the point */
+    full = tail + QRROOM - 26 - (o - qrtext); for (k = 1; k >= 0; k--) for (i = 0; i < nr; i++) {
+        int j, dec = R[i].dec; u32 v = R[i].value; if (k != (R[i].name[0] == 'R' && R[i].name[1] == 'E')) continue;
+        for (j = 0; QRKEY[j]; j += 2) { const char *x = QRKEY[j], *y = R[i].name; while (*x && *x == *y) x++, y++; if (!*x && !*y) break; } if (!QRKEY[j]) { sputs("#Q? "); sputs(R[i].name); sputs("\r\n"); continue; }
+        { u32 w = v; int z = dec; while (z) w /= 10, z--; if (w >= 1000) v = w, dec = 0; } if (t >= full) { sputs("#Q FULL "); sputs(R[i].name); sputs("\r\n"); break; } t = put(t, QRKEY[j + 1]); t = num(t, v, dec); }
     /* cards: maker:product:KB. Drives: name:device:MB:read:write. As many as there is room for: the results come first */
     for (i = 0; i < known.boards + known.drives; i++) { int room = QRROOM - (t - tail) - (o - qrtext) - 16; if (i < known.boards) { struct board *b = &known.board[i]; q = put(one, (b->type & 0xc0) == 0x80 ? "+Z3-" : "+Z2-"); q = num(q, b->maker, 0); *q++ = ':'; q = num(q, b->product, 0); *q++ = ':'; q = num(q, b->size >> 10, 0); }
         else { struct drive *d = &known.drive[i - known.boards]; q = put(one, "+D-"); q = upper(q, d->name, 6); *q++ = ':'; q = upper(q, d->dev, 5); *q++ = ':'; q = num(q, d->mb, 0); *q++ = ':'; q = num(q, d->read, 0); *q++ = ':'; q = num(q, d->write, 0); } *q = 0; if (q - one > room) { o = put(o, "+MORE"); break; } o = put(o, one); }
     *o++ = '*'; o = put(o, tail); { u32 h = 0; for (q = qrtext + sizeof RANK - 1; q < o; q++) h = (h * 31 + (u8)*q) % 65521; o = put(o, "ZZ"); num(o, h, 0); } sputs("#Q "); sputs(qrtext); sputs("\r\n");
 }
 /* the overall score: 1000 is about a 68060 with FPU at 100 MHz. 40 % 3D, 30 % Dhrystones, 10 % reading memory, 20 % the FPU, which a processor without one
-   gets nothing for. The ranking works out the same from the figures in the code */
+   gets nothing for. Memory gives 1000 at most: beyond that it would drown everything else, and no Motorola processor comes near. The ranking works out the same from the figures in the code */
 static u32 overall(void) {
     int i; u32 mem = 0; for (i = 0; i < nr; i++) if (R[i].name[4] == ' ' && R[i].name[5] == 'r' && R[i].name[6] == 'e') mem = R[i].value;      /* Chip read, then Fast or Slow read if there is such memory */
-    return mark3d && dhrys && mem ? (mark3d * 1850 + dhrys * 41 + mem * 12 + (fpu ? mflops * 600 : 0)) / 10000 : 0;
+    return mark3d && dhrys && mem ? (mark3d * 1850 + dhrys * 41 + (mem > 833333 ? 10000000 : mem * 12) + (fpu ? mflops * 600 : 0)) / 10000 : 0;
 }
 static void photo(void) {
     int n, x, y, X; char l[40], *o; txt(24, 120, "ONE MOMENT", GOLD); pagelist(1); qrfill(); n = qrmake(qrtext); header("");

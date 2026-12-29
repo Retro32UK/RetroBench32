@@ -3,7 +3,7 @@
 #include "save.h"
 static char *col(char *o, const char *from, int n) { while (o - from < n) *o++ = ' '; *o = 0; return o; }
 static void savetext(void) {
-    char *o = (char *)chip + 0x3c000, *line; int i, sect_ = -1; u32 s = overall(); saving.text = o; o = put(o, "RetroBench32 " VERSION ", retro32.com\n\n"); line = o; o = machine(o); o = put(o, "\n"); if (known.on) { o = put(o, known.on == ON_UAE ? "In an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "In an emulator: Copperline" : "With a PiStorm"); o = put(o, "\n"); }
+    char *o = (char *)chip + 0x3c000, *line; int i, sect_ = -1; u32 s = overall(); saving.text = o; o = put(o, "RetroBench32 " VERSION ", retro32.com\n\n"); line = o; o = machine(o); o = put(o, "\n"); if (known.on) { o = put(o, known.on == ON_UAE ? "In an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "In an emulator: Copperline" : known.on == ON_OTHER ? "In an emulator or FPGA, it seems" : "With a PiStorm"); o = put(o, "\n"); }
     if (s) { o = put(o, "\n"); line = o; o = put(o, "OVERALL SCORE"); o = col(o, line, 26); o = num(o, s, 0); o = put(o, "\n"); }
     for (i = 0; i < nr; i++) { if (R[i].sect / 10 != sect_) { sect_ = R[i].sect / 10; o = put(o, "\n"); } line = o; o = put(o, R[i].name); o = col(o, line, 26); o = num(o, R[i].value, R[i].dec); o = put(o, " "); o = put(o, R[i].unit); o = put(o, "\n"); }
     qrfill(); o = put(o, "\nFor the world ranking, open this address:\n"); o = put(o, qrtext); o = put(o, "\n"); saving.length = o - saving.text;

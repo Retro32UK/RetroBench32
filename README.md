@@ -58,7 +58,7 @@ The photo page comes up after RUN ALL TESTS, and first under RESULTS. The square
 - scan it with your phone: it opens https://bench32.retro32.com, the world ranking, where you type a name and send it. The results are in the link itself; they are listed only once you have sent them
 - or send the photo to Karl. source/decode.py turns photos into a table
 
-SCORE beside it is the overall score: 40 % 3D, 30 % Dhrystones, 10 % reading memory, 20 % the FPU. A processor without an FPU gets nothing for that part. About 1000 for a 68060 with FPU at 100 MHz. It needs the results of RUN ALL TESTS. The names of your drives' partitions (up to 6 letters) and the kind of cards are in it, but nothing about you.
+SCORE beside it is the overall score: 40 % 3D, 30 % Dhrystones, 10 % reading memory, 20 % the FPU. A processor without an FPU gets nothing for that part. Memory gives 1000 points at most. About 1000 for a 68060 with FPU at 100 MHz. It needs the results of RUN ALL TESTS. The names of your drives' partitions (up to 6 letters) and the kind of cards are in it, but nothing about you.
 
 ## Saving the results
 

@@ -24,7 +24,7 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TW 80
 #define TH 128
 #define COPSIZE 2048
-#define VERSION "1.18"
+#define VERSION "1.19"
 #define WORK 0x4000
 #define WORKSIZE 0x28000
 #define EXTRA (WORK + WORKSIZE)       /* 80 KB more */
@@ -137,10 +137,14 @@ static void ramp(void) {        /* a warm palette for the chunky pictures: 256 c
 /* --- the list of results */
 #define MAXR 72
 static struct res { const char *name, *unit; u32 value; u8 dec, sect; } R[MAXR]; static int nr, sect, count; static int cached, uncached, unsteady; static const char *title;
+static u32 figure(const char *n) { int i; for (i = 0; i < nr; i++) { const char *a = R[i].name, *b = n; while (*a && *a == *b) a++, b++; if (*a == *b) return R[i].value; } return 0; }
+/* Some emulators give no sign of themselves. But on an Amiga a picture takes time away from the processor in chip memory, a fifth at the very least, and its
+   blitter manages about 40 filled pictures a second. Where neither is so, the chips are not the real ones: an emulator, or an FPGA */
+static void suspect(void) { u32 all = figure("Bus left, no load"), left = figure("Bus left, planes"); if (!known.on && all && left >= all / 100 * 93 && figure("Filled vectors") >= 460) known.on = ON_OTHER; }
 static void result(const char *name, u32 value, int dec, const char *unit) {
     char l[60], *o; struct res *r; int at = 0, k; while (at < nr && R[at].name != name) at++; if (at == nr) { if (nr == MAXR) return; for (at = 0; at < nr && R[at].sect <= sect; at++) ; for (k = nr++; k > at; k--) R[k] = R[k - 1]; } r = &R[at]; r->name = name;      /* in the order of the tests, whichever ran first */ r->unit = unit; r->value = value; r->dec = dec; r->sect = sect;
     o = put(l, name); o = put(o, ": "); o = num(o, value, dec); o = put(o, " "); put(o, unit); clearline(29); clearline(30); centre(29, l);
-    sputs("#R "); sputs(l); sputs("\r\n");
+    sputs("#R "); sputs(l); sputs("\r\n"); suspect();
 }
 static void section(const char *name) { char l[48], *o; screen(0, 0, 0, 0, 0); clearline(0); clearline(29); clearline(30); o = num(l, count + 1, 0); o = put(o, "  "); put(o, name); large(3, 4, l); small(65, 8, "RetroBench32"); title = name; }
 static void go(void) { sputs("#S "); sputs(title); sputs("\r\n"); }       /* the host can time what lies between #S and #E */

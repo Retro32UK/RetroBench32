@@ -1,4 +1,4 @@
-RETROBENCH32  version 1.17
+RETROBENCH32  version 1.19
 ==========================
 Karl @ Retro32, retro32.com                 made with Claude Code
 
@@ -381,8 +381,8 @@ and drives. One photo of it is all that is needed:
     itself; they are listed only once you have sent them
   - or send the photo to Karl. source/decode.py turns photos into a table
 SCORE beside it is the overall score: 40 % 3D, 30 % Dhrystones, 10 % reading
-memory, 20 % the FPU. A processor without an FPU gets nothing for that part. About
-1000 for a 68060 with FPU at 100 MHz. It needs the results of RUN ALL TESTS.
+memory, 20 % the FPU. A processor without an FPU gets nothing for that part.
+Memory gives 1000 points at most. About 1000 for a 68060 with FPU at 100 MHz. It needs the results of RUN ALL TESTS.
 The names of your drives' partitions (up to 6 letters) and the kind of cards are
 in it, but nothing about you.
 
