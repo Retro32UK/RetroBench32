@@ -3,8 +3,9 @@
 #define RINGS 20
 #define SIDES 10
 static s16 rpos[RINGS * SIDES][3], rnor[RINGS * SIDES][3], rout[RINGS * SIDES][4], rz[RINGS * SIDES]; static u8 rtri[RINGS * SIDES * 2][3]; static u32 mark3d, fps3d[5], raysps, pathsps, burnfps;
-/* a picture of bytes to the planes; with 32 colours by way of the upper five bits */
-static void showbytes(u8 *p) { if (aga) BUFFERED(cpu->c2p(big, p, 8000, 8, 64000)); else { u32 *s = (u32 *)big, *d = (u32 *)(work + 72000); int i; for (i = 16000; i; i--) *d++ = *s++ >> 3 & 0x1f1f1f1f; cpu->c2p(work + 72000, p, 8000, 5, 64000); } }
+/* a picture of bytes to the planes. Without AGA a 68020 and better does just the same work, all eight planes, and the upper five are what is seen: so an A3000 and an
+   A4000 with the same processor can be compared. A 68000 only makes the five */
+static void showbytes(u8 *p) { if (aga || is020) BUFFERED(cpu->c2p(big, aga ? p : p - 24000, 8000, 8, 64000)); else { u32 *s = (u32 *)big, *d = (u32 *)(work + 72000); int i; for (i = 16000; i; i--) *d++ = *s++ >> 3 & 0x1f1f1f1f; cpu->c2p(work + 72000, p, 8000, 5, 64000); } }
 static void ringmake(void) { int i, k; for (i = 0; i < RINGS; i++) for (k = 0; k < SIDES; k++) { int n = i * SIDES + k, a = i * 1024 / RINGS, b = k * 1024 / SIDES; s32 r = COS(b), z = SN(b), d = 68 + (30 * r >> 15);
         rpos[n][0] = d * COS(a) >> 15; rpos[n][1] = d * SN(a) >> 15; rpos[n][2] = 30 * z >> 15; rnor[n][0] = (r * COS(a) >> 15) * 120 >> 15; rnor[n][1] = (r * SN(a) >> 15) * 120 >> 15; rnor[n][2] = z * 120 >> 15;
         { int r2 = (i + 1) % RINGS * SIDES, s2 = (k + 1) % SIDES; u8 *t = rtri[n * 2]; t[0] = n; t[1] = i * SIDES + s2; t[2] = r2 + s2; t[3] = n; t[4] = r2 + s2; t[5] = r2 + k; } } }

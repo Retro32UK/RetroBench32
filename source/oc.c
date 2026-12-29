@@ -88,7 +88,7 @@ static void tfspeed(void) {
         if (!(e & I_GO)) break; if (at && !yes) { yes = warned(); continue; }
 set:
         everoc = 1; unsteady = 0; say = change(at); forget(); at = tfnow(); if (at >= STEPS) at = 0;
-        overclocked = tfnow() > 0; look(); nhw = 0; report(); sputs("#O "); sputs(say); sputs("\r\n");
+        look(); overclocked = tfnow() > 0 && mhz > 5150; nhw = 0; report(); sputs("#O "); sputs(say); sputs("\r\n");
     }
     released();
 }

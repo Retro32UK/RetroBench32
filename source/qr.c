@@ -57,7 +57,7 @@ static void qrfill(void) {
    gets nothing for. The ranking works out the same from the figures in the code */
 static u32 overall(void) {
     int i; u32 mem = 0; for (i = 0; i < nr; i++) if (R[i].name[4] == ' ' && R[i].name[5] == 'r' && R[i].name[6] == 'e') mem = R[i].value;      /* Chip read, then Fast or Slow read if there is such memory */
-    return mark3d && dhrys && mem ? (mark3d * 1400 + dhrys * 41 + mem * 12 + (fpu ? mflops * 600 : 0)) / 10000 : 0;
+    return mark3d && dhrys && mem ? (mark3d * 1850 + dhrys * 41 + mem * 12 + (fpu ? mflops * 600 : 0)) / 10000 : 0;
 }
 static void photo(void) {
     int n, x, y, X; char l[40], *o; txt(24, 120, "ONE MOMENT", GOLD); pagelist(1); qrfill(); n = qrmake(qrtext); header("");

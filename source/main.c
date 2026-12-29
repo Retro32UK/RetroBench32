@@ -24,7 +24,7 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TW 80
 #define TH 128
 #define COPSIZE 2048
-#define VERSION "1.17"
+#define VERSION "1.18"
 #define WORK 0x4000
 #define WORKSIZE 0x28000
 #define EXTRA (WORK + WORKSIZE)       /* 80 KB more */
@@ -37,12 +37,15 @@ static u32 rand32(void) { rnd = rnd * 1103515245UL + 12345; return rnd >> 8; }
 #define asset(n) (bt->assets + as[n].off)
 
 /* --- time: two timers of the CIA in a row, about 1.4 microseconds a step */
+/* In a fast emulator the second timer can lag behind when the first one starts anew: for a moment it is 65536 steps too early. A test that began just then would
+   seem to have taken an hour and a half. So time never goes back */
+static u32 lastnow;
 static u32 now(void) {
-    u8 a, b, c, d;
+    u8 a, b, c, d; u32 v;
     do { a = CIAA(7); b = CIAA(6); c = CIAA(5); d = CIAA(4); } while (a != CIAA(7) || b != CIAA(6) || c != CIAA(5));
-    return ~((u32)a << 24 | (u32)b << 16 | (u32)c << 8 | d);
+    v = ~((u32)a << 24 | (u32)b << 16 | (u32)c << 8 | d); if (lastnow - v - 1 < 0x20000) return lastnow; return lastnow = v;
 }
-static void timer(void) { CIAA(13) = 0x7f; CIAA(14) = 0; CIAA(15) = 0; CIAA(4) = CIAA(5) = CIAA(6) = CIAA(7) = 0xff; CIAA(15) = 0x51; CIAA(14) = 0x11; }
+static void timer(void) { CIAA(13) = 0x7f; CIAA(14) = 0; CIAA(15) = 0; CIAA(4) = CIAA(5) = CIAA(6) = CIAA(7) = 0xff; CIAA(15) = 0x51; CIAA(14) = 0x11; lastnow = 0; }
 static u32 per(u32 count, u32 ticks, u32 scale) {       /* count * scale / seconds without floating point */
     while (count > 0xffffffffUL / scale) { count >>= 1; ticks >>= 1; }
     count *= scale; { u32 q = 0, r = 0; int i; if (!ticks) ticks = 1;     /* count * E / ticks in 64 bits */
@@ -106,7 +109,7 @@ static void screen(int d, u16 con0, int wide, u16 *(*middle)(u16 *), int unused)
     c = cwait(c, 22); MOVE(0x180, 0); MOVE(0x92, 0x38); MOVE(0x94, 0xd0);
     if (con0) {
         if (con0 & 0x8000) { MOVE(0x92, 0x3c); MOVE(0x94, 0xd4); }
-        if (wide) { MOVE(0x1fc, 3); MOVE(0x92, 0x38); MOVE(0x94, 0xc8); }
+        if (wide) { MOVE(0x1fc, 3); MOVE(0x92, 0x38); MOVE(0x94, wide == 2 ? 0xa0 : 0xc8); }        /* 2: 320 wide, 64 bits at a time, as games on AGA do it */
         ptrs = c + 1; for (i = 0; i < d; i++) { MOVE(0xe0 + i * 4, shown[i] >> 16); MOVE(0xe2 + i * 4, shown[i]); }
         MOVE(0x182, 0);         /* patched by colours() */
         c = cwait(c, 24); MOVE(0x100, con0);
@@ -163,6 +166,17 @@ static void t_sys(void) {
 }
 static u32 fastread(u8 *f, u32 longs, int secs, int part) { u32 t = now(), n = 0; int i, k = 32768 / longs; do { for (i = 0; i < k; i++) chipread(f, longs); n += 128; } while (now() - t < SECS(secs) / part); return per(n, now() - t, 1); }
 static u32 cacheread(int secs, int part) { u32 t = now(), n = 0; do { hotread(bt->fast, 128); n += 64; } while (now() - t < SECS(secs) / part); return per(n, now() - t, 1); }
+/* Kickstart leaves the data cache of a 68030 off, and only SetPatch puts it on: started from the disk it would never be. So it is done here, once it is
+   certain that this card keeps the chip memory and the registers out of the cache: they change without the processor knowing */
+static void hex(char *o, u32 v);
+static u32 cacr(u32 off, u32 on) { u32 v; __asm__ volatile(".word 0x4e7a,0x0002\n\tand.l %1,%%d0\n\tor.l %2,%%d0\n\t.word 0x4e7b,0x0002\n\tnop\n\tmove.l %%d0,%0" : "=&r"(v) : "di"(~off), "di"(on) : "d0", "cc", "memory"); return v; }
+static void datacache(void) {
+    volatile u32 *p = (volatile u32 *)(work + 1024); u32 i, a, ok = 1; u16 sr, h; if (cpukind != 3) return; bw(); for (i = 0; i < 16; i++) p[i] = 0x12345678;
+    __asm__ volatile("move.w %%sr,%0\n\tor.w #0x700,%%sr" : "=d"(sr) : : "cc", "memory"); cacr(0, 0x2909);
+    for (i = a = 0; i < 16; i++) a |= p[i] ^ 0x12345678; bclear((void *)p, 2, 16); for (i = 0; i < 2000; i++) (void)W16(2);
+    for (i = 0; i < 16; i++) a |= p[i]; if (a) ok = 0; h = W16(6); for (i = 0; i < 2000 && W16(6) == h; i++) ; if (i == 2000) ok = 0; a = now(); for (i = 0; i < 2000 && now() == a; i++) ; if (i == 2000) ok = 0;
+    if (!ok) cacr(0x2100, 0x0808); __asm__ volatile("move.w %0,%%sr" : : "d"(sr) : "cc", "memory"); { char l[12]; hex(l, cacr(0, 0)); sputs(ok ? "#DC on " : "#DC off "); sputs(l); sputs("\r\n"); }
+}
 static void look(void) {           /* before the menu: the clock, and whether the cache holds data */
     static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t = now(), n = 0, a, b; do { adds(is020 ? 400 : 100); n += is020 ? 400 : 100; } while (now() - t < SECS(1) / 4); mhz = per(n, now() - t, cyc[cpukind]) / 10000; uncached = 0;
     if ((cpukind == 2 || cpukind == 3) && known.on != ON_UAE && known.on != ON_PISTORM) { extern void divs_(u32); u32 m; t = now(); n = 0; do { divs_(40); n += 40; } while (now() - t < SECS(1) / 8); m = per(n, now() - t, 23080) / 100000; sputs("#C "); { char l[20]; num(l, m, 2); sputs(l); } sputs("\r\n"); if (m > mhz + mhz / 4 && m < mhz * 6) mhz = m, uncached = 1; }
@@ -177,8 +191,10 @@ static void t_mem(void) {
     }
     if (f) { u32 **p = (u32 **)f, a = 0, b; const char *w = slow ? "Slow read" : "Fast read"; n = fastread(f, 16384, 3, 1); result(w, n, 0, "KB/s");
         t = now(); n = 0; do { fill(f, 65536); n += 64; } while (now() - t < SECS(3)); n = per(n, now() - t, 1); result(slow ? "Slow write" : "Fast write", n, 0, "KB/s");
-        for (n = 0; n < 4096; n++) { b = (a * 1021 + 1031) & 4095; p[a * 4] = (u32 *)&p[b * 4]; a = b; }        /* 64 KB from one end to the other and back, in no order a cache could make use of */
-        t = now(); n = 0; do { chase(f, 256); n += 4; } while (now() - t < SECS(2)); t = now() - t; result(slow ? "Slow memory, random" : "Fast memory, random", t * 1000 / n * 10 / (E / 1000 * 1024 / 100), 0, "ns");
+        { u32 k, best = 0; for (k = 0; k < 4; k++) {        /* 64 KB from one end to the other and back, in no order a cache could make use of; how they lie in the chips of a card makes a difference: the best of four places */
+            u32 at = ((u32)f + 15 & ~15) - (u32)f + k * 37 * 1024; if (at + 65536 > bt->fastsize) break; p = (u32 **)(f + at); a = 0; for (n = 0; n < 4096; n++) { b = (a * 1021 + 1031) & 4095; p[a * 4] = (u32 *)&p[b * 4]; a = b; }
+            t = now(); n = 0; do { chase(p, 256); n += 4; } while (now() - t < SECS(1) / 2); t = now() - t; t = t * 1000 / n * 10 / (E / 1000 * 1024 / 100); if (!best || t < best) best = t; }
+          if (best) result(slow ? "Slow memory, random" : "Fast memory, random", best, 0, "ns"); }
         if (is020) { n = cacheread(2, 1); result("Data cache read", n, 0, "KB/s"); } }
     n = fastread((u8 *)0xf80000, 16384, 2, 1); result("Kickstart ROM read", n, 0, "KB/s");
     done();
@@ -186,7 +202,8 @@ static void t_mem(void) {
 static void t_unpack(void) {
     u32 t, n = 0; section("UNPACK (LZ)"); screen(0, 0, 0, 0, 0); go(); t = now(); do n += cpu->unpack(asset(A_PACK), big) >> 6; while (now() - t < SECS(5)); result("Unpack", per(n, now() - t, 10) / 16, 1, "KB/s"); done();
 }
-static u8 *chunkyscreen(void) { int d = aga ? 8 : 5; depth = d; showplanes(work, 8000); { u32 *p = (u32 *)work; int i; for (i = 0; i < d * 2000; i++) *p++ = 0; } screen(d, aga ? 0x0211 : 0x5200, 0, 0, 0); ramp(); return work; }
+static u8 *chunkyscreen(void) { int d = aga ? 8 : 5, s = !aga && is020 ? 3 : 0; depth = d; showplanes(work + s * 8000, 8000); { u32 *p = (u32 *)work; int i; for (i = 0; i < (d + s) * 2000; i++) *p++ = 0; } screen(d, aga ? 0x0211 : 0x5200, aga ? 2 : 0, 0, 0); ramp(); return work + s * 8000; }       /* s: room before it, see showbytes */
+static void showbytes(u8 *p);
 static void maketexture(void) {
     int x, y; for (y = 0; y < 128; y++) for (x = 0; x < 128; x++) {
         int c = 128 + (SN(x * 16 + (SN(y * 8) >> 9)) >> 9) + (SN(y * 24 + (SN(x * 8) >> 8)) >> 10); const u8 *g = FONT[(u8)"RETRO32 COPPER! "[(x >> 4 & 7) + (y & 64 ? 8 : 0)] - 32];
@@ -370,7 +387,7 @@ static void t_sprites(void) {
 static void t_idle(void) { u32 v; section("NOTHING AT ALL"); screen(0, 0, 0, 0, 0); v = left(1); result("Bus left, no load", v, 0, "KB/s"); clearline(29); centre(29, "asleep for 3 seconds (for emulators)"); go(); hold(hz * 3); done(); }
 
 #include "scene.c"
-#define REF3D { 147, 124, 103, 125, 52 }
+#define REF3D { 243, 205, 173, 202, 89 }
 #include "three.c"
 #include "scene3d.c"
 #include "burn.c"
@@ -423,7 +440,7 @@ static char *machine(char *o) {
     o = put(o, c[cpukind]); if (fpu) o = put(o, "+FPU"); o = put(o, aga ? "  AGA" : W16(4) & 0x2000 ? "  ECS" : "  OCS"); o = put(o, hz == 50 ? "  PAL" : "  NTSC");
     o = put(o, "  code in "); return put(o, a < 0x200000 ? "chip" : a >= 0xc00000 && a < 0xe00000 ? "slow" : "fast");
 }
-#define A500MARK 43
+#define A500MARK 26
 #include "page.c"
 #include "demo.c"
 #ifndef PARTDEMO
@@ -450,11 +467,11 @@ int main(struct boot *b) {
     is020 = b->attn >> 1 & 1; cpukind = b->attn & 0x80 ? 5 : b->attn & 8 ? 4 : b->attn & 4 ? 3 : b->attn & 2 ? 2 : b->attn & 1; cpu = is020 ? &cpu_20 : &cpu_00; fpu = is020 && (b->attn & 0x70);
     { u32 *d = (u32 *)text; for (v = 0; v < TW * TH / 4; v++) d[v] = 0; } step(98, "TIMING THE PROCESSOR"); timer(); W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; __asm__ volatile("move.w #0x2000,%sr");
 #ifdef PARTDEMO
-    starting = 0; if (cpukind == 3) look();        /* is it fast enough to mix the music? */
+    starting = 0; datacache(); if (cpukind == 3) look();        /* is it fast enough to mix the music? */
     for (v = 1;; v = 0) if (options(v)) demo();
 #endif
 #ifndef PARTDEMO
-    sputs("\r\n#M RetroBench32 " VERSION ": "); machine(l); sputs(l); sputs("\r\n"); look(); { extern u32 emu68(void); if (cpukind == 4 && !known.on && emu68()) known.on = ON_PISTORM; } step(99, "LISTING WHAT IS IN THIS AMIGA");
+    sputs("\r\n#M RetroBench32 " VERSION ": "); machine(l); sputs(l); sputs("\r\n"); datacache(); look(); { extern u32 emu68(void); if (cpukind == 4 && !known.on && emu68()) known.on = ON_PISTORM; } step(99, "LISTING WHAT IS IN THIS AMIGA");
     if (b->loadlines) result("Floppy, sequential", (b->loadbytes >> 6) * hz * 10 / 16 / b->loadlines, 1, "KB/s"); if (b->hdspeed) result("Hard disk read", b->hdspeed, 0, "KB/s"); report(); step(100, "READY"); starting = 0;
     if (!(CIAA(0) & 0x80)) { if (options(0)) demo(); }        /* fire held down: straight to it */
     menu();

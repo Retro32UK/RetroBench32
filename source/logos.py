@@ -30,6 +30,9 @@ a = np.array(Image.open('terriblefire.png').convert('RGBA')).astype(int); op = a
 from PIL import ImageFilter
 rim = black & ~(np.array(Image.fromarray((black * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(25))) > 128); ys, xs = np.nonzero(op); box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
 out += [pack(n, m.astype(float), box, 96) for n, m in (('LOGO_F', hot & (g < 135)), ('LOGO_H', hot & (g >= 135)), ('LOGO_K', rim))]
+a = np.array(Image.open('drb.png').convert('RGBA')).astype(int); on = (a[..., 3] > 128) & (a[..., :3].max(2) - a[..., :3].min(2) > 9) & (a[..., :3].max(2) > 60); on = np.array(Image.fromarray((on * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(9)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9))) > 128
+on[337:384, 674:703] = True          # a leg of the T is grey
+ys, xs = np.nonzero(on); box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1); print('digital retro bay', box); out += [pack('LOGO_Y', on.astype(float), box, 192)]          # Digital Retro Bay: the coloured part of the letters
 # the same as an icon for the menu: 48 x 29 points of 640 x 256, two bits each: nothing, red, gold, dark; orange is red and gold in turn
 ic = Image.open('terriblefire.png').convert('RGBA').resize((44, 28), Image.BOX); q = np.array(ic).astype(int); rows = []
 for y in range(28):

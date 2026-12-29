@@ -31,7 +31,7 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 - **Overclocking**: sets the clock of TF360, TF1260 and TF4060 cards, with a warning and a stability test before the speed is yours
 - **Save the results** as a text file on a disk of your own, or on the hard drive
 - **Emulators and PiStorm** are recognised, as far as they give themselves away
-- **A particle demo** with its own music and up to 30 effects
+- **A particle demo** with its own music and up to 31 effects
 
 ![The particle effects](pictures/particle-effects.png)
 

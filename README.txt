@@ -455,8 +455,8 @@ Mouse, joystick or cursor keys choose. particles.adf begins by itself after
   click, fire, SPACE                    next effect
   F                                     show info
   right button, ESC, fire held for 1 s  back
-A fast AGA Amiga with fast RAM gets glowing light in 256 shades and 30
-effects, all others dots and 27 effects. The number of particles goes up until
+A fast AGA Amiga with fast RAM gets glowing light in 256 shades and 31
+effects, all others dots and 28 effects. The number of particles goes up until
 the machine is full.
 DANCE TO THE BEAT and MIC'S PARTICLE EFFECTS follow the music note by note: the
 bass drum, the snare, the hi-hat, the bass, the chords and the tune each move

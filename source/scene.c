@@ -10,7 +10,7 @@ static void t_tunnel(void) {        /* a table says for every point where in the
 static void t_fire(void) {
     u32 t, n = 0; int i; u8 *p; u32 *seed = (u32 *)(big + 63360); section("FIRE 320x200"); for (i = 0; i < 65600 / 4; i++) ((u32 *)big)[i] = 0; p = chunkyscreen(); go(); t = now();
     do { u32 r = 0; int k = 0; for (i = 0; i < 400; i++) { if (!k--) r = rand32(), k = 11; seed[i] = r & 1 ? 0xffffffff : 0x20202020; r >>= 2; }
-        cpu->fire(big); if (aga) BUFFERED(cpu->c2p(big, p, 8000, 8, 64000)); else { u32 *s = (u32 *)big, *d = (u32 *)(work + 72000); for (i = 16000; i; i--) *d++ = *s++ >> 3 & 0x1f1f1f1f; cpu->c2p(work + 72000, p, 8000, 5, 64000); } n++; } while (now() - t < SECS(5));
+        cpu->fire(big); showbytes(p); n++; } while (now() - t < SECS(5));
     result("Fire", per(n, now() - t, 100), 2, "fps"); done();
 }
 static void t_lines(void) {
