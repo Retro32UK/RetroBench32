@@ -8,6 +8,7 @@ void *memcpy(void *d, const void *s, size_t n) {
 void *memmove(void *d, const void *s, size_t n) { char *a = d; const char *b = s; if (a <= b) return memcpy(d, s, n); while (n--) a[n] = b[n]; return d; }
 void *memset(void *d, int c, size_t n) { char *a = d; while (n--) *a++ = c; return d; }
 int memcmp(const void *a, const void *b, size_t n) { const unsigned char *x = a, *y = b; for (; n--; x++, y++) if (*x != *y) return *x - *y; return 0; }
+int strcmp(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return *(const unsigned char *)a - *(const unsigned char *)b; }
 void abort(void) { for (;;) *(volatile unsigned short *)0xdff180 = 0xf00; }
 #ifndef LOADER
 static char pool[2][1160 * 4] __attribute__((aligned(4))); static int turn;          /* libmad asks for two blocks and never gives them back in earnest */

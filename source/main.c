@@ -24,7 +24,7 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TW 80
 #define TH 128
 #define COPSIZE 2048
-#define VERSION "1.20"
+#define VERSION "1.21"
 #define WORK 0x4000
 #define WORKSIZE 0x28000
 #define EXTRA (WORK + WORKSIZE)       /* 80 KB more */
@@ -139,8 +139,16 @@ static void ramp(void) {        /* a warm palette for the chunky pictures: 256 c
 static struct res { const char *name, *unit; u32 value; u8 dec, sect; } R[MAXR]; static int nr, sect, count; static int cached, uncached, unsteady; static const char *title;
 static u32 figure(const char *n) { int i; for (i = 0; i < nr; i++) { const char *a = R[i].name, *b = n; while (*a && *a == *b) a++, b++; if (*a == *b) return R[i].value; } return 0; }
 /* Some emulators give no sign of themselves. But on an Amiga a picture takes time away from the processor in chip memory, a fifth at the very least, and its
-   blitter manages about 40 filled pictures a second. Where neither is so, the chips are not the real ones: an emulator, or an FPGA */
-static void suspect(void) { u32 all = figure("Bus left, no load"), left = figure("Bus left, planes"); if (!known.on && all && left >= all / 100 * 93 && figure("Filled vectors") >= 460) known.on = ON_OTHER; }
+   blitter manages about 40 filled pictures a second. Where neither is so, the chips are not the real ones: an emulator, or an FPGA.
+   And no Amiga reads its chip memory at 8 MB a second (the fastest has 6.9): there the chips are emulated, on a PiStorm too */
+static char *onat;
+#ifdef PARTDEMO
+#define onname() ""
+#else
+static const char *onname(void);
+#endif
+static void suspect(void) { int was = known.on; u32 all = figure("Bus left, no load"), left = figure("Bus left, planes"); if (!known.on && all && left >= all / 100 * 93 && figure("Filled vectors") >= 460) known.on = ON_OTHER;
+    if (figure("Chip read") > 8000) { if (!known.on) known.on = ON_OTHER; else if (known.on == ON_PISTORM) known.on = ON_PIALL; } if (known.on != was && onat) put(onat, onname()); }
 static void result(const char *name, u32 value, int dec, const char *unit) {
     char l[60], *o; struct res *r; int at = 0, k; while (at < nr && R[at].name != name) at++; if (at == nr) { if (nr == MAXR) return; for (at = 0; at < nr && R[at].sect <= sect; at++) ; for (k = nr++; k > at; k--) R[k] = R[k - 1]; } r = &R[at]; r->name = name;      /* in the order of the tests, whichever ran first */ r->unit = unit; r->value = value; r->dec = dec; r->sect = sect;
     o = put(l, name); o = put(o, ": "); o = num(o, value, dec); o = put(o, " "); put(o, unit); clearline(29); clearline(30); centre(29, l);
@@ -154,7 +162,7 @@ static void done(void) { sputs("#E\r\n"); sect++; count++; hold(hz * 3 / 2); }  
 
 /* ===== the tests ===== */
 static void bare(int d, u16 con0, int wide); static void big2(int x, int y, const char *s, int c, int size);
-static u32 mhz, dhrys, mips, mflops, chipspeed;
+__asm__(".globl Arr_2_Glob\n.set Arr_2_Glob, texture"); extern int dhry21_init(void); extern void dhry21(u32); static u32 mhz, dhrys, xdhrys, mips, mflops, chipspeed;
 static u32 batch(void (*f)(u32), u32 *ticks) {        /* how often, in five seconds, and how long that took exactly */
     u32 n = 1, t, u, all = 0; for (;;) { t = now(); f(n); u = now() - t; if (u > E / 20) break; n *= 2; }
     t = now(); do { f(n); all += n; } while (now() - t < SECS(5)); *ticks = now() - t; return all;
@@ -165,6 +173,7 @@ static void t_sys(void) {
     n = batch(adds, &t); mhz = per(n, t, cyc[cpukind]) / 10000; result("Clock", mhz, 2, "MHz");
     depth = 3; for (n = 0; n < 61440 / 4; n++) ((u32 *)work)[n] = 0; big2(160, 112, "THE PROCESSOR AT WORK", 1, 2); showplanes(work, 20480); bare(3, 0xb200, aga); colour(1, 0x88aaee); colour(0, 0x000011);      /* the kind of picture that SysInfo has on show meanwhile: it takes its share of the bus */
     n = batch(dhry, &t); dhrys = per(n, t, 1); screen(0, 0, 0, 0, 0); result("Dhrystones", dhrys, 0, "as SysInfo"); mips = dhrys * 100 / 958; result("MIPS", mips, 2, "as SysInfo");
+    dhry21_init(); { u32 n21 = 0, some = is020 ? 50 : 10; t = now(); do { dhry21(some); n21 += some; } while (now() - t < SECS(3)); xdhrys = per(n21, now() - t, 1); } result("Dhrystones 2.1", xdhrys, 0, "as xSysInfo");       /* to compare with only: it is in no score */
     if (fpu) { n = batch(fpu_ops, &t); mflops = per(n, t, 20) / 10000; result("MFLOPS", mflops, 2, "add+mul"); }
     done();
 }
@@ -183,7 +192,7 @@ static void datacache(void) {
 }
 static void look(void) {           /* before the menu: the clock, and whether the cache holds data */
     static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t = now(), n = 0, a, b; do { adds(is020 ? 400 : 100); n += is020 ? 400 : 100; } while (now() - t < SECS(1) / 4); mhz = per(n, now() - t, cyc[cpukind]) / 10000; uncached = 0;
-    if ((cpukind == 2 || cpukind == 3) && known.on != ON_UAE && known.on != ON_PISTORM) { extern void divs_(u32); u32 m; t = now(); n = 0; do { divs_(40); n += 40; } while (now() - t < SECS(1) / 8); m = per(n, now() - t, 23080) / 100000; sputs("#C "); { char l[20]; num(l, m, 2); sputs(l); } sputs("\r\n"); if (m > mhz + mhz / 4 && m < mhz * 6) mhz = m, uncached = 1; }
+    if ((cpukind == 2 || cpukind == 3) && known.on != ON_UAE && known.on != ON_PISTORM && known.on != ON_PIALL) { extern void divs_(u32); u32 m; t = now(); n = 0; do { divs_(40); n += 40; } while (now() - t < SECS(1) / 8); m = per(n, now() - t, 23080) / 100000; sputs("#C "); { char l[20]; num(l, m, 2); sputs(l); } sputs("\r\n"); if (m > mhz + mhz / 4 && m < mhz * 6) mhz = m, uncached = 1; }
     if (cpukind < 3 || !bt->fast) return; a = cacheread(1, 8); b = fastread(bt->fast, 16384, 1, 8); cached = a > b + b / 3 ? 1 : -1;
 }
 static void t_mem(void) {
@@ -199,6 +208,11 @@ static void t_mem(void) {
             u32 at = ((u32)f + 15 & ~15) - (u32)f + k * 37 * 1024; if (at + 65536 > bt->fastsize) break; p = (u32 **)(f + at); a = 0; for (n = 0; n < 4096; n++) { b = (a * 1021 + 1031) & 4095; p[a * 4] = (u32 *)&p[b * 4]; a = b; }
             t = now(); n = 0; do { chase(p, 256); n += 4; } while (now() - t < SECS(1) / 2); t = now() - t; t = t * 1000 / n * 10 / (E / 1000 * 1024 / 100); if (!best || t < best) best = t; }
           if (best) result(slow ? "Slow memory, random" : "Fast memory, random", best, 0, "ns"); }
+        if (bt->fastsize >= 4194304) {      /* the same with 4 MB: more than the second cache of a PiStorm's processor holds. Not in the score */
+            t = now(); n = 0; do { chipread(f + (n << 10 & 4194303), 16384); n += 64; } while (now() - t < SECS(2)); result("Fast 4 MB read", per(n, now() - t, 1), 0, "KB/s");
+            t = now(); n = 0; do { fill(f + (n << 10 & 4194303), 65536); n += 64; } while (now() - t < SECS(2)); result("Fast 4 MB write", per(n, now() - t, 1), 0, "KB/s");
+            for (a = n = 0; n < 65536; n++) { b = (a * 1021 + 1031) & 65535; p[a * 16] = (u32 *)&p[b * 16]; a = b; }
+            t = now(); n = 0; do { p = (u32 **)f + (n << 10 & 65535) * 16; chase(p, 256); n += 4; } while (now() - t < SECS(1)); t = now() - t; result("Fast 4 MB random", t * 1000 / n * 10 / (E / 1000 * 1024 / 100), 0, "ns"); }
         if (is020) { n = cacheread(2, 1); result("Data cache read", n, 0, "KB/s"); } }
     n = fastread((u8 *)0xf80000, 16384, 2, 1); result("Kickstart ROM read", n, 0, "KB/s");
     done();

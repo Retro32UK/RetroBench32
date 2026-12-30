@@ -46,11 +46,28 @@ static int rewrite(struct io *io, struct drive *d, u32 start, u32 blocks, int sh
     }
     u = us(); doio(io, 4); t += us() - u; d->write = kbs(kb, t); return kb ? r : W_NOTHERE;
 }
-static void measure(struct drive *d, u32 start, u32 blocks, int shift, u32 mask, int write, u8 *a, u8 *b, u8 *chipbuf) {
-    struct io io; u32 t, u = 0, kb = 0, at = start, step = PIECE >> shift; setio(&io, sizeof io);
-    if (mask && (((u32)a | ((u32)a + PIECE - 1) | (u32)b | ((u32)b + PIECE - 1)) & ~mask & ~3UL)) a = chipbuf, b = chipbuf + PIECE;       /* memory this controller does not reach */
+/* --- which memory a drive is read into. The system lets it write straight into a program's memory if the partition's Mask allows it, and so do we. But a Zorro II
+   controller with DMA has 24 address lines: what is meant for memory beyond 16 MB ends up at the same place within the first 16. So such memory is first asked for
+   where that place is our own chip buffer (AllocAbs). Before a drive is measured, or written, one piece is read that way: if anything arrives in the chip buffer, or
+   it is not what is read into the chip buffer afterwards, the drive keeps to memory that every controller reaches */
+static int zorro2(void) { int i; for (i = 0; i < known.boards; i++) if ((known.board[i].type & 0xe0) == 0xc0) return 1; return known.boards == MAXBOARDS; }     /* a Zorro II card that is not memory */
+static u32 typeofmem(void *p) { return call(exec, -534, 0, 0, 0, p); }
+static u8 *farmem(u8 *low) {
+    int i; u32 p, f; for (i = 0; i < known.mems; i++) if (!(known.mem[i].attr & 2)) for (f = known.mem[i].lower & 0xff000000; f < known.mem[i].upper; f += 0x1000000) {
+        if (f && f + (u32)low >= known.mem[i].lower && f + (u32)low + PIECE * 2 <= known.mem[i].upper && (p = call(exec, -204, PIECE * 2, 0, 0, (void *)(f + (u32)low)))) { if (p == f + (u32)low) return (u8 *)p; call(exec, -210, PIECE * 2, 0, 0, (void *)p); } if (f == 0xff000000) break; }
+    if (!(p = call(exec, -198, PIECE * 2, 4, 0, 0))) return 0; if (p + PIECE * 2 <= 0x1000000 || !zorro2()) return (u8 *)p; call(exec, -210, PIECE * 2, 0, 0, (void *)p); return 0;
+}
+static int covered(u32 mask, u8 *a) { return !mask || !(((u32)a | ((u32)a + PIECE * 2 - 1)) & ~mask & ~3UL); }
+static int reaches(struct io *io, u32 at, int shift, u8 *a, u8 *low) {
+    u32 i; int ok; for (i = 0; i < PIECE / 2; i++) ((u32 *)low)[i] = 0xa5c3965a, ((u32 *)a)[i] = 0x5a3c69a5; flushcache();
+    if (rw(io, 0, at, shift, a)) return 0; flushcache(); for (i = 0; i < PIECE / 2; i++) if (((u32 *)low)[i] != 0xa5c3965a) return 0;
+    ok = !rw(io, 0, at, shift, low); flushcache(); return ok && !differ(a, low, PIECE);
+}
+static void measure(struct drive *d, u32 start, u32 blocks, int shift, u32 mask, int write, u8 *far, u8 *a, u8 *chipbuf) {          /* far: memory to be tried first, if any */
+    struct io io; u8 *b; u32 t, u = 0, kb = 0, at = start, step = PIECE >> shift; setio(&io, sizeof io);
     if (call(exec, -444, d->unit, 0, d->dev, &io) & 0xff) return;
     if (!doio(&io, 14) && io.actual) { call(exec, -450, 0, 0, 0, &io); return; }          /* nothing in it */
+    if (far && covered(mask, far) && reaches(&io, at, shift, far, chipbuf)) a = far; else if (!covered(mask, a)) a = chipbuf; b = a + PIECE; d->fast = !(typeofmem(a) & 2);
     if (!rw(&io, 0, at, shift, a)) { d->answers = 1; at += step;
         t = us(); while (u < 1000000 && kb < 65536 && (!blocks || at + step <= start + blocks)) { if (rw(&io, 0, at, shift, a)) break; at += step; kb += PIECE >> 10; u = us() - t; }
         d->read = kbs(kb, u); if (write) d->wrote = rewrite(&io, d, start, blocks, shift, a, b); }
@@ -91,10 +108,10 @@ static void hostname(void) {       /* more about it: the Pi's model out of its d
 static int isnode(u32 p) { return p > 1024 && !(p & 1); }
 static int disk(const char *n) { for (; *n; n++) { char a = n[0] | 32, b = n[1] ? n[1] | 32 : 0, c = b && n[2] ? n[2] | 32 : 0; if ((a == 's' && b == 'c' && c == 's') || (a == 'i' && b == 'd' && c == 'e') || (a == 'a' && b == 't' && c == 'a') || (a == 'n' && b == 'v' && c == 'm') || (a == 'u' && b == 'a' && c == 'e')) return 1; } return 0; }
 
-static struct { u32 start, blocks, mask; int shift; } where[MAXDRIVES];
+static struct { u32 start, blocks, mask; int shift, near; } where[MAXDRIVES];
 #include "save.c"
 void hd(struct boot *b, u32 sys, const struct io *own) {
-    const char *name[8]; char l[90], *o; int n = 0, i, k, unit, write = 0, y, v2 = *(u16 *)(sys + 20) >= 37, aga = (*(volatile u16 *)0xdff07c & 0xff) == 0xf8; u32 node, cache = 0, expansion; u8 *mem, *low = *(u8 **)b + 0x10000; struct io io;
+    const char *name[8]; char l[90], *o; int n = 0, i, k, unit, write = 0, y, v2 = *(u16 *)(sys + 20) >= 37; u32 node, cache = 0, expansion; u8 *mem, *far = 0, *low = *(u8 **)b + 0x10000; struct io io;
     exec = sys; mine = own; saving.all = b->hosted ? b->all : 0; plane = *(u8 **)b + 0x30000; b->speed = 0; b->name = 0; for (i = 0; i < (int)sizeof known; i++) ((u8 *)&known)[i] = 0;
     expansion = call(sys, -552, 0, 0, 0, "expansion.library"); inventory(expansion); known.on = runson(); hostname(); setio(&tio, 40); if (call(sys, -444, 0, 0, "timer.device", &tio) & 0xff) return;
     /* the partitions the system would start from: whatever is no floppy */
@@ -103,7 +120,7 @@ void hd(struct boot *b, u32 sys, const struct io *own) {
         len = *s++; for (i = 0; i < len && i < 19 && s[i]; i++) d->dev[i] = s[i]; d->dev[i] = 0; if (same(d->dev, "trackdisk.device") || !d->dev[0]) continue;
         s = (u8 *)(L(dn + 40) << 2); len = *s++; for (i = 0; i < len && i < 8; i++) d->name[i] = s[i] >= 32 && s[i] < 127 ? s[i] : '?'; d->name[i++] = ':'; d->name[i] = 0; if (d->name[0] == 'D' && d->name[1] == 'F' && d->name[3] == ':') continue;
         if (L(f) > 255 || L(e) < 10) continue; d->unit = L(f); { u32 sector = L(e + 4) << 2, track = L(e + 12) * L(e + 20); for (k = 0; k < 16 && 1UL << k != sector; k++) ; if (k < 9 || k > 13 || !track || L(e + 40) < L(e + 36)) continue;
-            where[known.drives].shift = k; where[known.drives].start = L(e + 36) * track; where[known.drives].blocks = (L(e + 40) - L(e + 36) + 1) * track; where[known.drives].mask = L(e) >= 14 ? L(e + 56) : 0; d->mb = where[known.drives].blocks >> (20 - k); }
+            where[known.drives].shift = k; where[known.drives].start = L(e + 36) * track; where[known.drives].blocks = (L(e + 40) - L(e + 36) + 1) * track; where[known.drives].mask = L(e) >= 14 ? L(e + 56) : 0; where[known.drives].near = L(e) >= 12 && L(e + 48) & 0x202; d->mb = where[known.drives].blocks >> (20 - k); }
         for (i = 0; i < known.drives; i++) if (same(known.drive[i].name, d->name)) dup = 1; if (dup) continue;
         if (same(d->dev, "carddisk.device")) { int gone; setio(&io, sizeof io); if (call(sys, -444, d->unit, 0, d->dev, &io) & 0xff) continue; gone = doio(&io, 14) || io.actual; call(sys, -450, 0, 0, 0, &io); if (gone) continue; }      /* the card slot of an A600 or A1200, with nothing in it */
         d->parted = 1; known.drives++;
@@ -112,9 +129,9 @@ void hd(struct boot *b, u32 sys, const struct io *own) {
     /* and the drives that have none */
     for (i = 0; i < n; i++) for (unit = 0; unit < 7 && known.drives < MAXDRIVES; unit++) { struct drive *d = &known.drive[known.drives]; int had = 0;
         for (k = 0; k < known.drives; k++) if (known.drive[k].unit == unit && same(known.drive[k].dev, name[i])) had = 1; if (had) continue;
-        setio(&io, sizeof io); if (call(sys, -444, unit, 0, (void *)name[i], &io) & 0xff) continue; call(sys, -450, 0, 0, 0, &io); for (k = 0; k < 19 && name[i][k]; k++) d->dev[k] = name[i][k]; d->dev[k] = 0; d->name[0] = '-'; d->name[1] = 0; d->unit = unit; d->parted = 0; where[known.drives].shift = 9; where[known.drives].start = where[known.drives].blocks = where[known.drives].mask = 0; known.drives++; }
+        setio(&io, sizeof io); if (call(sys, -444, unit, 0, (void *)name[i], &io) & 0xff) continue; call(sys, -450, 0, 0, 0, &io); for (k = 0; k < 19 && name[i][k]; k++) d->dev[k] = name[i][k]; d->dev[k] = 0; d->name[0] = '-'; d->name[1] = 0; d->unit = unit; d->parted = 0; where[known.drives].shift = 9; where[known.drives].start = where[known.drives].blocks = where[known.drives].mask = 0; where[known.drives].near = 0; known.drives++; }
     if (known.drives) {
-        mem = (u8 *)(aga ? call(sys, -198, PIECE * 2, 4, 0, 0) : v2 ? call(sys, -198, PIECE * 2, 0x200, 0, 0) : 0); if (!mem) mem = low;       /* controllers with DMA do not reach all memory; those of AGA machines have none */
+        mem = (u8 *)(v2 ? call(sys, -198, PIECE * 2, 0x200, 0, 0) : 0); if (!mem) mem = low; if (v2) far = farmem(low);        /* what every controller reaches, and what only most do. Kickstart 1.3 cannot empty the caches: chip memory */
         if (v2) cache = call(sys, -648, 0x11, 0x11, 0, 0);      /* instruction cache on, as Workbench would have it */
         screenon(*(u8 **)b); hdsmall(plane, 4, 16, "RETROBENCH32: HARD DRIVES"); hdsmall(plane, 4, 32, b->hosted ? "Only reading is measured, nothing is written." : "To measure READING only: just wait, or press the left button."); if (b->hosted) hdsmall(plane, 4, 44, "The drives are in use here: start from the disk to measure writing.");
         for (k = i = 0; i < known.drives; i++) k |= known.drive[i].parted;
@@ -122,9 +139,10 @@ void hd(struct boot *b, u32 sys, const struct io *own) {
             hdsmall(plane, 4, 60, "Your files are safe: what is written is exactly what was just read from the"); hdsmall(plane, 4, 70, "same place, and it is checked. No files are made, no free space is needed."); hdsmall(plane, 4, 80, "But do not switch off while it says WRITING.");
             *(volatile u16 *)0xdff034 = 0xff00; t = us(); while (us() - t < 8000000 || (held && loose)) { u32 w = us(); while (us() - w < 50000) ; if (right()) { if (loose && ++held > 36) { write = 1; break; } } else loose = 1, held = 0; if (!(*(volatile u8 *)0xbfe001 & 0x40)) break; } }
         for (i = y = 0; i < known.drives; i++) { struct drive *d = &known.drive[i]; o = say(l, d->parted ? d->name : "(no partition)"); o = say(o, "  "); o = say(o, d->dev); o = say(o, " unit "); o = dec(o, d->unit); hdsmall(plane, 4, 100 + y * 11, l); hdsmall(plane, 50, 100 + y * 11, write && d->parted ? "reading and WRITING" : "reading");
-            measure(d, where[i].start, where[i].blocks, where[i].shift, where[i].mask, write && d->parted, mem, mem + PIECE, low); for (k = 50 ; k < 78; k++) { int j; for (j = 0; j < 8; j++) plane[(100 + y * 11 + j) * 80 + k] = 0; }
+            measure(d, where[i].start, where[i].blocks, where[i].shift, where[i].mask, write && d->parted, where[i].near ? 0 : far, mem, low); for (k = 50 ; k < 78; k++) { int j; for (j = 0; j < 8; j++) plane[(100 + y * 11 + j) * 80 + k] = 0; }
             if (!d->answers && !d->parted) { for (k = 0; k < 8 * 80; k++) plane[(100 + y * 11) * 80 + k] = 0; for (k = i; k < known.drives - 1; k++) known.drive[k] = known.drive[k + 1], where[k] = where[k + 1]; known.drives--; i--; continue; }        /* nothing there */
             if (d->read) { o = dec(l, d->read); o = say(o, " KB/s"); if (d->write) { o = say(o, ", write "); o = dec(o, d->write); say(o, " KB/s"); } } else say(l, "no answer"); hdsmall(plane, 50, 100 + y * 11, l); y++; if (d->read > b->speed) b->speed = d->read, b->name = d->dev; }
+        if (far) call(sys, -210, PIECE * 2, 0, 0, far); if (mem != low) call(sys, -210, PIECE * 2, 0, 0, mem);
         if (v2) call(sys, -648, cache, 0x11, 0, 0); { u32 w = us(); while (us() - w < 1000000) ; }
     }
     known.done = 1 + write;

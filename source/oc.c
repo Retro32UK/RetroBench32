@@ -55,7 +55,7 @@ static const char *change(int to) {     /* straight to the speed that was chosen
 }
 static void forget(void) {      /* what was measured at the other speed */
     int i, k; for (i = k = 0; i < nr; i++) if ((R[i].name[0] == 'F' && R[i].name[2] == 'o') || (R[i].name[0] == 'H' && R[i].name[1] == 'a')) R[k++] = R[i]; nr = k;
-    dhrys = mips = mflops = chipspeed = mark3d = raysps = pathsps = burnfps = 0; for (i = 0; i < 5; i++) fps3d[i] = 0;
+    dhrys = xdhrys = mips = mflops = chipspeed = mark3d = raysps = pathsps = burnfps = 0; for (i = 0; i < 5; i++) fps3d[i] = 0;
 }
 static int warned(void) {       /* a click says yes, ESC no */
     static const char *const say[] = { "We are not responsible for a \"Terrible Fire\" on", "your TerribleFire card!", "", "Make sure that you have enough cooling and that", "you know what you are doing.", "", "A processor that gets too hot can be damaged for", "good. That is your own risk." }; int i, e;

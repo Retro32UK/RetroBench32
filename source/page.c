@@ -52,9 +52,9 @@ static void summary(int page) {        /* 0: the photo */
 #endif
     header("RetroBench32"); l[0] = '1' + page; l[1] = 0; put(l + 1, " / 8"); txt(440, 14, l, SOFT); page--;
     if (!page) {
-        panel(328, 34, 304, 104, "SPEED"); panel(8, 144, 624, 92, "DHRYSTONES AGAINST REAL MACHINES");
+        panel(328, 34, 304, 104, "SPEED"); panel(8, 144, 624, 92, "DHRYSTONES AGAINST REAL MACHINES (AS SYSINFO 4.4, NOT XSYSINFO)");
         spec();
-        if (!dhrys) txt(400, 84, "not measured yet", GOLD); else { num(l, dhrys, 0); big2(352, 54, l, INK, 2); txt(dhrys > 999999 ? 474 : 456, 62, "Dhrystones", SOFT); short2(l, mips, 100000); big2(352, 76, l, INK, 2); txt(456, 84, "MIPS", SOFT); if (fpu) { short2(l, mflops, 100000); big2(352, 98, l, INK, 2); } else txt(352, 104, "no FPU", INK); txt(456, 104, "MFLOPS", SOFT); o = short2(l, chipspeed, 10000); put(o, " x A600"); txt(352, 122, l, INK); txt(456, 122, "Chip memory read", SOFT); }
+        if (!dhrys) txt(400, 84, "not measured yet", GOLD); else { num(l, dhrys, 0); big2(352, 51, l, INK, 2); txt(dhrys > 999999 ? 474 : 456, 59, "Dhrystones", SOFT); short2(l, mips, 100000); big2(352, 69, l, INK, 2); txt(456, 77, "MIPS", SOFT); if (xdhrys) { o = num(put(l, "xSysInfo: "), xdhrys, 0); o = put(o, ", MIPS "); short2(o, xdhrys / 1757 * 100 + xdhrys % 1757 * 100 / 1757, 100000); txt(352, 88, l, GOLD); } if (fpu) { short2(l, mflops, 100000); big2(352, 98, l, INK, 2); } else txt(352, 104, "no FPU", INK); txt(456, 104, "MFLOPS", SOFT); o = short2(l, chipspeed, 10000); put(o, " x A600"); txt(352, 122, l, INK); txt(456, 122, "Chip memory read", SOFT); }
         for (i = 7; i < NB; i++) barpx[i] = 336, bars[i].v = 0; barmax = dhrys > 18246 ? dhrys : 18246; for (i = 0; i < 7; i++) { int y = 163 + i * 10; bars[i].y = y; bars[i].c = i ? COOL : HOT; bars[i].v = i ? REF[i - 1].dhry : dhrys; barpx[i] = 0; txt(24, y, i ? REF[i - 1].name : "THIS AMIGA", i ? SOFT : INK); if (i) { right(160, y, REF[i - 1].mhz, SOFT); if (dhrys) { u32 d = REF[i - 1].dhry, v = dhrys < 20000000 ? dhrys * 100 / d : 0; o = put(l, "x "); if (v < 10000) num(o, v, 2); else num(o, v / 100, 0); right(240, y, l, INK); } } else { o = num(l, dhrys, 0); right(240, y, l, INK); } }
     } else if (page == 2) {
         int k = 0, any = 0; u32 mp = 0, busy = 0; for (i = 0; i < NB; i++) { bars[i].y = 52 + i * 9; bars[i].v = 0; barpx[i] = 336; bars[i].c = COOL; }
@@ -71,7 +71,7 @@ static void summary(int page) {        /* 0: the photo */
 #endif
         static const struct { const char *first, *head; u8 col, extra; } H[] = { { "Floppy", "DISK AND MEMORY", 0 }, { "Unpack", "PROCESSOR AT WORK", 0 }, { "Particles", "PARTICLES", 1 }, { "Mixing", "SOUND", 1 }, { "Blitter", "CUSTOM CHIPS", 1 } }; int y[2] = { 38, 38 }, col = 0, k, head = 0;
         panel(8, 34, 304, 202, 0); panel(328, 34, 304, 202, 0);
-        for (i = 0; i < nr; i++) { struct res *r = &R[i]; const char *q = r->name; if ((r->sect == 0 && q[0] != 'F' && q[0] != 'H') || (q[0] == 'C' && q[1] == 'D') || r->sect == 50) continue;      /* the films have a page of their own */
+        for (i = 0; i < nr; i++) { struct res *r = &R[i]; const char *q = r->name; if ((r->sect == 0 && q[0] != 'F' && q[0] != 'H') || (q[0] == 'C' && q[1] == 'D') || r->sect == 50 || (q[0] == 'F' && q[5] == '4')) continue;      /* the films have a page of their own, the 4 MB are with the memory */
             for (k = 0; k < 5; k++) { const char *u = H[k].first, *w = q; while (*u && *u == *w) u++, w++; if (!*u && head != k + 1) { head = k + 1; col = H[k].col; if (y[col] > 40) y[col] += 4; txt(col * 320 + 24, y[col], H[k].head, GOLD); y[col] += 10; } }
             txt(col * 320 + 24, y[col], q, SOFT); num(l, r->value, r->dec); right(col * 320 + 232, y[col], l, INK); { const char *u = r->unit; for (o = l; *u && *u != ','; ) *o++ = *u++; *o = 0; } txt(col * 320 + 240, y[col], l, SOFT); y[col] += 9; }
     }

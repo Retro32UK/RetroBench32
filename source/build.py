@@ -26,7 +26,8 @@ for cpu, flag, name in (('00', '-m68000', 'cpu_00'), ('20', '-m68020-60 -msoft-f
     sh('%sld -r %s -o b/set%s.o && %sobjcopy --redefine-sym cpu_set=%s --keep-global-symbol=%s b/set%s.o' % (P, ' '.join(o), cpu, P, name, name, cpu))
     assert not [l for l in subprocess.check_output(P + 'nm -u b/set%s.o' % cpu, shell=True, text=True).split() if l not in ('U', 'BSIN', 'rq_table')]; sets.append('b/set%s.o' % cpu)
 sh('%sgcc -m68020-60 -mhard-float -O2 -ffast-math -ffreestanding -fomit-frame-pointer -c fpu.c -o b/fpu.o' % P)
-sh('%sgcc -m68000 %s -c libc.c -o b/libc.o' % (P, F)); sh('%sgcc -m68000 %s -c hd.c -o b/hd.o' % (P, F.replace('-O2', '-Os')))
+sh('%sgcc -m68000 %s -DLOADER -c libc.c -o b/libc.o' % (P, F))      # without malloc: only libmad asks for it, and has its own; sh('%sgcc -m68000 %s -c hd.c -o b/hd.o' % (P, F.replace('-O2', '-Os')))
+sh('%sgcc -m68000 %s -fno-inline-functions -fno-inline-small-functions -fno-inline-functions-called-once -fno-ipa-cp -fno-ipa-sra -fno-ipa-icf -mtune=68020-60 -falign-functions=16 -falign-loops=16 -c dhry21.c -o b/dhry21.o && %sobjcopy --redefine-sym __mulsi3=mul21 b/dhry21.o' % (P, F, P))      # as xSysInfo is compiled
 sh('gcc -O2 -w -o b/pack pack.c')
 rows = re.findall(r'\{([^{}]*)\},?\s*//', open('ext/font8x8_basic.h').read()); assert len(rows) == 128; open('b/barfont.h', 'w').write('static const u8 BARFONT[95][8] = { %s };\n' % ', '.join('{ %s }' % ', '.join(str(int('{:08b}'.format(int(v, 16))[::-1], 2)) for v in r.split(',')) for r in rows[32:127]))
 def ahead(p, start):        # the program is unpacked within its own memory, its packed form at the end of that: does the one ever reach the other?
@@ -46,7 +47,7 @@ def ahead(p, start):        # the program is unpacked within its own memory, its
 def disk(out, define, assets, song=b''):
     sh('%sgcc -m68000 %s %s -Wall -Wno-misleading-indentation -Wno-parentheses -c main.c -o b/main.o' % (P, F.replace(' -w', ''), define)); sh('%sas -m68000 glue.s -o b/glue.o && %sas -m68000 parts.s -o b/parts.o' % (P, P)); im = []
     for n, base in enumerate((0, 0x01230000)):
-        sh('%sld --defsym=BASE=%d -z noexecstack --no-check-sections --no-warn-rwx-segments -T link.ld -o b/i%d.elf b/glue.o b/main.o b/hd.o b/libc.o b/fpu.o b/parts.o b/rq.o %s && %sobjcopy -O binary -j .image b/i%d.elf b/i%d.raw' % (P, base, n, ' '.join(sets), P, n, n)); im.append(open('b/i%d.raw' % n, 'rb').read())
+        sh('%sld --defsym=BASE=%d -z noexecstack --no-check-sections --no-warn-rwx-segments -T link.ld -o b/i%d.elf b/glue.o b/main.o b/hd.o b/libc.o b/fpu.o b/parts.o b/rq.o %s && %sobjcopy -O binary -j .image b/i%d.elf b/i%d.raw' % (P, base, n, ' '.join(sets + ([] if define else ['b/dhry21.o'])), P, n, n)); im.append(open('b/i%d.raw' % n, 'rb').read())
     end = [int(l.split()[0], 16) for l in subprocess.check_output(P + 'nm b/i0.elf', shell=True, text=True).splitlines() if l.endswith(' _end')][0]
     a, z = (x + bytes(-len(x) % 4) for x in im); rel, last, i = [], 0, 0
     while i < len(a):
@@ -56,6 +57,7 @@ def disk(out, define, assets, song=b''):
             rel.append(d); last = i; i += 4
         else: i += 2
     pay = a + struct.pack('>%dH' % (len(rel) + 1), *rel, 0); pay += bytes(-len(pay) % 512); main = max(end, len(pay)) + 15 & ~15; open('b/pay.in', 'wb').write(pay); sh('b/pack b/pay.in b/pay.out'); packed = open('b/pay.out', 'rb').read(); ahead(packed, main - (len(packed) + 511 & ~511)); packed += bytes(-len(packed) % 512); assets += bytes(-len(assets) % 512)
+    assert main <= 493000, 'too much for an A500 with 1 MB: %d' % main      # its largest free piece, 483 KB, with a hard drive
     d = dict(MAINSIZE=main, MAINLOAD=len(packed), IMAGESIZE=len(a), ASSETSIZE=len(assets), SONGSIZE=len(song), SONGLESS=min(len(song), len(tune) + 11000 + 511 & ~511), CHUNK=11264); size = 0; d_ = dict(d)
     for n in range(2):        # the second time it knows how long it is
         sh('%sgcc -m68000 -mpcrel %s %s %s -DBOOTLOAD=%d -c load.c -o b/load_c.o && %sgcc -m68000 -mpcrel %s -DLOADER -c libc.c -o b/load_l.o && %sas -m68000 load.s -o b/load_s.o' % (P, F, '' if define else '-DHD', ' '.join('-D%s=%dUL' % q for q in d.items()) + " '-DVERSION=\"%s\"'" % VER + " '-DTITLE=\"%s\"'" % ('RETRO32 PARTICLES' if define else 'RETROBENCH32'), 1024 + size, P, F, P)); raw = []
@@ -78,13 +80,17 @@ def disk(out, define, assets, song=b''):
             assert raw[0] == raw[1], 'an absolute address in the program'; code = raw[0] + bytes(-len(raw[0]) % 4); room = [int(l.split()[0], 16) for l in subprocess.check_output(P + 'nm b/host.elf', shell=True, text=True).splitlines() if l.endswith(' _end')][0] - 0x01230000 + 3 >> 2
             hunk = struct.pack('>7I', 0x3f3, 0, 1, 0, 0, room, 0x3e9) + struct.pack('>I', len(code) >> 2) + code + struct.pack('>12I', 0x3f2, 0x3f5, 1, *[0] * 9); off = len(hunk)      # an overlay: AmigaDOS stops reading there and leaves the file open for us
         open(out[:-4], 'wb').write(hunk + packed + assets + song); print('%s: a program of %d' % (out[:-4], off + len(packed) + len(assets) + len(song)))
-    odd = [l for o in ('main', 'hd', 'libc') + (() if define else ('host_l', 'host_h')) for l in subprocess.check_output('%sobjdump -d b/%s.o' % (P, o), shell=True, text=True).splitlines() if re.search(r'\t(move(?!p)|clr|add|sub|cmp|tst|and|or|eor|not|neg)[a-z]*[lw] .*%(sp|fp)@\(-?\d*[13579]\)', l)]; assert not odd, odd      # gcc has been seen to do this: a 68000 stops there
+    odd = [l for o in ('main', 'hd', 'libc', 'dhry21') + (() if define else ('host_l', 'host_h')) for l in subprocess.check_output('%sobjdump -d b/%s.o' % (P, o), shell=True, text=True).splitlines() if re.search(r'\t(move(?!p)|clr|add|sub|cmp|tst|and|or|eor|not|neg)[a-z]*[lw] .*%(sp|fp)@\(-?\d*[13579]\)', l)]; assert not odd, odd      # gcc has been seen to do this: a 68000 stops there
     os.rename('b/i0.elf', 'b/%s.elf' % out[:-4]); os.rename('b/i0.raw', 'b/%s.raw' % out[:-4]); print('loader', size, 'boot', len(open('b/boot.bin', 'rb').read())); print('%s: program %d, all in all %d, data %d, disk %d' % (out, len(a), main, len(assets), len(d)))
 open('b/pack.in', 'wb').write((open('main.c', 'rb').read() + open('cpu.c', 'rb').read() + open('ext/libmad/layer3.c', 'rb').read())[:32768] + open('b/film.cdxl', 'rb').read()[:16384]); sh('b/pack b/pack.in b/pack.out')
-if not os.path.exists('b/song.mp3'): sh('ffmpeg -loglevel error -y -ss %s -map 0:a -c copy -map_metadata -1 -write_xing 0 -id3v2_version 0 b/song.mp3' % ('30 -t 29.5 -i song.mp3' if os.path.exists('song.mp3') else '0 -t 29.5 -stream_loop 6 -i b/m.mp3'))
+if not os.path.exists('b/song.mp3'): sh('ffmpeg -loglevel error -y -ss %s -map 0:a -c copy -map_metadata -1 -write_xing 0 -id3v2_version 0 b/song.mp3' % ('30 -t 28.8 -i song.mp3' if os.path.exists('song.mp3') else '0 -t 28.8 -stream_loop 6 -i b/m.mp3'))
 tune = open('b/lofi.bin', 'rb').read()      # the instruments of the demo's music
 song = tune + open('b/song.mp3', 'rb').read() + bytes(16); song += bytes(-len(song) % 512)
 parts = [open('b/film.cdxl', 'rb').read(), open('b/pack.out', 'rb').read(), open('b/logos.lz', 'rb').read()]; at = 8 * len(parts); head = body = b''
 for p in parts: head += struct.pack('>II', at, len(p)); q = p + bytes(-len(p) % 4); body += q; at += len(q)
 disk('RetroBench32.adf', '', head + body, song)
 tune += bytes(-len(tune) % 512); disk('particles.adf', '-DPARTDEMO', bytes(512), tune)
+
+# the disks with their version in the name: this is how they are given to people
+import shutil
+for n in ('RetroBench32', 'particles'): shutil.copy(n + '.adf', 'b/%s-%s.adf' % (n, VER))

@@ -1,10 +1,10 @@
-RETROBENCH32  version 1.20
+RETROBENCH32  version 1.21
 ==========================
 Karl @ Retro32, retro32.com                 made with Claude Code
 
-RetroBench32.adf      the whole benchmark, with the particle demo
-RetroBench32.lha      the same as a program for a hard drive, with an icon
-particles.adf         the particle demo with music, on its own disk
+RetroBench32-1.21.adf the whole benchmark, with the particle demo
+RetroBench32-1.21.lha the same as a program for a hard drive, with an icon
+particles-1.21.adf    the particle demo with music, on its own disk
 host.mjs              runs a disk in a Copperline web build and times the host
 source/               everything needed to build all of it
 
@@ -21,7 +21,7 @@ Kickstart 2.0 or newer, hold both mouse buttons while switching on, then choose
 Boot Options, DF1, Use, Boot. This has to be done each time, and changes nothing
 on the hard drive.
 
-FROM A HARD DRIVE: unpack RetroBench32.lha on the Amiga and start RetroBench32
+FROM A HARD DRIVE: unpack RetroBench32-1.21.lha on the Amiga and start RetroBench32
 with its icon, or in the Shell ("RetroBench32 now" does not ask). It needs about
 900 KB of free memory, 256 KB of it chip memory in one piece. It is the same
 benchmark, with these differences:
@@ -79,6 +79,17 @@ Dhrystones and MIPS  (5 s)
          68060, so it flatters a fast processor with slow memory: look at the
          memory figures as well. MIPS is the same measurement divided by 958.
 
+Dhrystones 2.1  (3 s)
+  What   The original Dhrystone 2.1 of 1988, doing the same work as in
+         xSysInfo 0.12.0. The gold line under SPEED.
+  Why    xSysInfo and SysInfo have different Dhrystone tests. Both are right,
+         they use different scales. With both on the screen you can check
+         RetroBench32 against either of them.
+  Shows  What xSysInfo should say about this Amiga, give or take some per
+         cent. It is really measured, not worked out from the other figure,
+         and it is in no score and no ranking: those go by the Dhrystones of
+         SysInfo, as always. Its MIPS are the Dhrystones divided by 1757.
+
 MFLOPS  (5 s)
   What   Additions and multiplications in the FPU.
   Why    Ray tracers and maths programs lived on the FPU.
@@ -114,6 +125,23 @@ Fast memory, random  (2 s)
   Why    Real programs jump about in memory; long reads hide that.
   Shows  The wait for one single value in nanoseconds. Less is better: the
          only figure in this group where that is so.
+
+Fast 4 MB: read, write, random  (2, 2 and 1 s)
+  What   The same three with a piece of 4 MB instead of 64 KB. Only with a
+         piece of 12 MB of fast memory free.
+  Why    64 KB fit into the second cache of a PiStorm's processor. 4 MB do not.
+  Shows  What the memory itself does when the cache cannot help. On a real
+         68030, 68040 or 68060 it should be much like the figures above. It is
+         on the page of cards and memory.
+
+Memory score
+  What   Fast read, write, copy and random, and fast to chip, which counts
+         twice. A harmonic mean: one very good figure cannot hide a bad one.
+  Why    Memory decides a lot in games and demos, fast to chip most of all.
+  Shows  100 is a real 68030 at 50 MHz, an accelerator in an Amiga 2000. It
+         needs fast or slow memory, is on the page of cards and memory, and is
+         not in the overall score, so that the scores of 1.18 to 1.21 can still
+         be compared.
 
 Data cache read  (2 s)
   What   Reads the same few bytes again and again (68020 or better).
@@ -152,6 +180,12 @@ Hard disk read  (1 s a partition)
          promises.
   Shows  The fastest partition goes into the results, all of them are on the
          drives page.
+         INTO on that page says which memory it was read into. If it says chip,
+         chip memory holds a fast drive back. Fast memory is used if the Mask of
+         the partition allows it (HDToolBox: 0x7FFFFFFE, not 0xFFFFFF) and the
+         controller proves that it reaches it: one piece is read both ways and
+         compared before anything is measured. Before version 1.21 every Amiga
+         without AGA with only 32 bit fast memory was read into chip memory.
 
 Doom and demo pictures
 ----------------------
@@ -450,7 +484,7 @@ Music              on, off: a slow chillhop beat, 75 to the minute. A 68040, 680
                    fast 68030 mixes it in stereo, the sound chip plays it on others
 Pictures           as suits the machine, 50 a second, or 17 with more particles
 Show info          off, FPS, or name, number of particles and FPS
-Mouse, joystick or cursor keys choose. particles.adf begins by itself after
+Mouse, joystick or cursor keys choose. The particles disk begins by itself after
 8 seconds. During the show:
   click, fire, SPACE                    next effect
   F                                     show info
@@ -473,7 +507,7 @@ FOR EMULATORS
 The Amiga's own figures say whether the timing is right; they do not say how
 fast the emulator is. host.mjs does: it prints how long the host needed for a
 picture in every test. For example:
-  node host.mjs pkg A1200 kick31.rom RetroBench32.adf
+  node host.mjs pkg A1200 kick31.rom RetroBench32-1.21.adf
 FLOPPY=800 in the environment loads faster (the Floppy figure is then not a
 real one). You need your own Kickstart; none is included.
 
@@ -484,24 +518,27 @@ needs gcc-m68k-linux-gnu, gcc, python3 with numpy and Pillow, and ffmpeg.
 THANKS
 to TerribleFire (S. J. Leary) for letting us use the TF tools. How the clock
 of the cards is set follows cpuspeed in github.com/terriblefire/tftools (GPL-2.0).
+to Origin-m68k for finding that hard drives were measured too slowly on ECS
+machines with an accelerator, and for the ideas to count AGA-Storm as an
+emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to
+give fast to chip more weight.
 
-LICENCES
-The benchmark is GPL-3.0-or-later (LICENSE.txt). source/ext/libmad is
+LICENCES The benchmark is GPL-3.0-or-later (LICENSE.txt). source/ext/libmad is
 Underbit's MPEG audio decoder, GPL-2.0-or-later. font8x8_basic.h is in the
 public domain. The names of the cards are from identify.library by Richard
-Koerber, LGPL-3.0 (source/ext/ID_Database.s, its licence beside it). How the
-chips are told apart follows xSysInfo by Stefan Reinauer (BSD-2-Clause, notice
-at the end). The film was made by source/assets.py, the demo's music by
-source/lofi.py and lofi.c; use the film, the music and its sounds as you like.
-Not under the GPL: 30 seconds of the song "Only Amiga Makes It Possible" on
-RetroBench32.adf (only the MP3 test plays it), and the names and logos of
-Retro32, SPAG (Stamford Peterborough Amiga Group, spagamiga.co.uk), Nivrig
-Games, TerribleFire, Amiga Addict, NetSupport, 247 Connect, JMC and Claude
-(Anthropic). They belong to their owners. The name and logo of OutRun belong to
-Sega;
-the road and the car are drawn anew. The song is not in
-source/: put any MP3 (44.1 kHz stereo, 128 kbit/s, over 60 seconds) there as
-song.mp3, or the disk is built with its own tune.
+Koerber, LGPL-3.0 (source/ext/ID_Database.s, its licence beside it). Dhrystone
+2.1 (source/dhry21.c) is by Reinhold P. Weicker, in the form it has in
+xSysInfo. How the chips are told apart follows xSysInfo by Stefan Reinauer
+(BSD-2-Clause, notice at the end). The film was made by source/assets.py, the
+demo's music by source/lofi.py and lofi.c; use the film, the music and its
+sounds as you like. Not under the GPL: 30 seconds of the song "Only Amiga Makes
+It Possible" on RetroBench32-1.21.adf (only the MP3 test plays it), and the names
+and logos of Retro32, SPAG (Stamford Peterborough Amiga Group,
+spagamiga.co.uk), Nivrig Games, TerribleFire, Amiga Addict, NetSupport, 247
+Connect, JMC and Claude (Anthropic). They belong to their owners. The name and
+logo of OutRun belong to Sega; the road and the car are drawn anew. The song is
+not in source/: put any MP3 (44.1 kHz stereo, 128 kbit/s, over 60 seconds)
+there as song.mp3, or the disk is built with its own tune.
 
 xSysInfo:
 BSD 2-Clause License

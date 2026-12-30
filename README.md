@@ -12,10 +12,10 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 
 | File | What it is |
 |---|---|
-| [RetroBench32.adf](RetroBench32.adf) | the whole benchmark, with the particle demo |
-| [RetroBench32.lha](RetroBench32.lha) | the same benchmark as a program for your hard drive, with an icon |
-| [particles.adf](particles.adf) | just the particle demo and its music |
-| [RetroBench32.zip](RetroBench32.zip) | both disks, the README and the source |
+| [RetroBench32-1.21.adf](RetroBench32-1.21.adf) | the whole benchmark, with the particle demo |
+| [RetroBench32-1.21.lha](RetroBench32-1.21.lha) | the same benchmark as a program for your hard drive, with an icon |
+| [particles-1.21.adf](particles-1.21.adf) | just the particle demo and its music |
+| [RetroBench32-1.21.zip](RetroBench32-1.21.zip) | both disks, the README and the source |
 
 ## What it does
 
@@ -43,7 +43,7 @@ A disk in DF1: comes after the hard drive, so the Amiga starts from the hard dri
 
 ## From a hard drive
 
-Unpack [RetroBench32.lha](RetroBench32.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
+Unpack [RetroBench32-1.21.lha](RetroBench32-1.21.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
 
 - It takes over the whole Amiga: save your work first. A restart (CTRL and both Amiga keys) is the way back
 - Before that, every file system is asked to write what it still has and then to stop, so that nothing is left half written
@@ -82,6 +82,12 @@ SAVE RESULTS TO DISK writes everything that was measured to a text file:
 
 What was measured before is forgotten, so that results of two speeds are never mixed, and the ranking shows such results as overclocked. The setting is gone after a reset: for your Workbench use cpuspeed from TerribleFire's own tools, https://github.com/terriblefire/tftools, which this follows. Real TF1260 cards of both kinds (products 130 and 131) are in the ranking at 100.9 MHz. The TF4060 has only been tested with an imitation of the card.
 
+## Can I trust the numbers?
+
+Check us. SysInfo and xSysInfo give different Dhrystones for the same Amiga, because each has its own test. RetroBench32 **measures both** and shows both, so you can hold it against whichever you already use. Our score and the ranking go by the SysInfo kind, as they always have; the xSysInfo kind is there only to compare.
+
+In the same emulated Amigas, our xSysInfo figure came within about 5 % of the real xSysInfo 0.12.0. The figures, and what Dhrystones and MIPS are in the first place, are in [the n00b's guide to Amiga performance](GUIDE.md).
+
 ## Every test: what it does, why, and what it shows
 
 Times are seconds on the screen, without preparing. More is better in every test but "Fast memory, random" and "MP3 busy".
@@ -99,6 +105,11 @@ The base for everything else. No system is running, interrupts are nearly all of
 - **What it does:** The mix of instructions that SysInfo 4.4 uses: copying, comparing, calling, dividing whole numbers.
 - **Why:** Every Amiga owner knows these two figures, and this makes them comparable with 30 years of SysInfo screenshots.
 - **What it shows:** General processor speed. It mostly fits into the cache of a 68040 or 68060, so it flatters a fast processor with slow memory: look at the memory figures as well. MIPS is the same measurement divided by 958.
+
+#### Dhrystones 2.1 (3 s)
+- **What it does:** The original Dhrystone 2.1 of 1988, doing the same work as in xSysInfo 0.12.0.
+- **Why:** xSysInfo and SysInfo have different Dhrystone tests. Both are right, they use different scales. With both on the screen you can check RetroBench32 against either of them.
+- **What it shows:** What xSysInfo should say about this Amiga, give or take some per cent. It is really measured, not worked out from the other figure, and it is in no score and no ranking.
 
 #### MFLOPS (5 s)
 - **What it does:** Additions and multiplications in the FPU.
@@ -124,6 +135,16 @@ The base for everything else. No system is running, interrupts are nearly all of
 - **What it does:** Follows a chain of pointers through 64 KB in an order that no cache or burst can guess.
 - **Why:** Real programs jump about in memory; long reads hide that.
 - **What it shows:** The wait for one single value in nanoseconds. Less is better: the only figure in this group where that is so.
+
+#### Fast 4 MB: read, write, random (2, 2 and 1 s)
+- **What it does:** The same three with a piece of 4 MB instead of 64 KB. Only with a piece of 12 MB of fast memory free.
+- **Why:** 64 KB fit into the second cache of a PiStorm's processor. 4 MB do not.
+- **What it shows:** What the memory itself does when the cache cannot help. It is on the page of cards and memory.
+
+#### Memory score
+- **What it does:** Fast read, write, copy and random, and fast to chip, which counts twice, as a harmonic mean. 100 is a real 68030 at 50 MHz.
+- **Why:** Memory decides a lot in games and demos, fast to chip most of all.
+- **What it shows:** It is not in the overall score, so that the scores of 1.18 to 1.21 can still be compared.
 
 #### Data cache read (2 s)
 - **What it does:** Reads the same few bytes again and again (68020 or better).
@@ -152,7 +173,7 @@ Drives are only read, unless you ask for the write test. See Hard drives below.
 #### Hard disk read (1 s a partition)
 - **What it does:** Reads every partition 64 KB at a time.
 - **Why:** Loading times, and whether a CompactFlash or SCSI card gives what it promises.
-- **What it shows:** The fastest partition goes into the results, all of them are on the drives page.
+- **What it shows:** The fastest partition goes into the results, all of them are on the drives page. INTO on that page says which memory it was read into: chip memory holds a fast drive back. Fast memory is used if the partition's Mask allows it and the controller proves that it reaches it. Before 1.21, Amigas without AGA with only 32 bit fast memory were always read into chip memory.
 
 ### Doom and demo pictures
 
@@ -304,6 +325,8 @@ Everything else, with what the percentages of the loading bar mean, the write te
 To [TerribleFire](https://github.com/terriblefire) for letting us use the TF tools: the clock of the cards is set as [tftools](https://github.com/terriblefire/tftools) does it.
 
 To the SPAG A team: Mic, James and Jon.
+
+To [Origin-m68k](https://github.com/Origin-m68k), for finding that hard drives were measured too slowly on ECS machines with an accelerator, and for the ideas to count AGA-Storm as an emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to give fast to chip more weight.
 
 To Andrew Hutchings for [Copperline](https://github.com/CopperlineHQ/copperline), the emulator much of the testing is done in.
 

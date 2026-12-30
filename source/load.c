@@ -94,7 +94,7 @@ void load(struct boot *b, u32 sys, struct io *own) {
     server.type = 2; server.pri = -20; server.name = "RetroBench32"; server.code = (void *)frame_; call(-168, 5, 0, 0, &server);
     b->main = want(MAINSIZE, "NOT ENOUGH MEMORY FOR THE PROGRAM"); b->assets = want(ASSETSIZE, "NOT ENOUGH MEMORY FOR THE DATA");
     for (n = SONGSIZE; n; n = n == SONGLESS ? 0 : SONGLESS) if ((t = call(-198, n + 8, 0x10000, 0, 0))) { b->song = (u8 *)((t + 7) & ~7UL); break; } b->songsize = n;       /* 30 seconds of music, or only the tune and how it begins, or none */
-    for (n = 2097152; n >= 65536; n >>= 1) if ((t = call(-198, n, 4, 0, 0))) { b->fast = (u8 *)t; b->fastsize = n; break; }      /* memory that is not chip memory, if there is any */
+    for (n = (u32)call(-216, 0, 0x20004, 0, 0) >= 0xc00000 ? 4194304 : 2097152; n >= 65536; n >>= 1) if ((t = call(-198, n, 4, 0, 0))) { b->fast = (u8 *)t; b->fastsize = n; break; }      /* memory that is not chip memory, if there is any */
     total = MAINLOAD + ASSETSIZE + b->songsize;
     stage(1, "LOADING THE PROGRAM"); fetch(b->main + MAINSIZE - MAINLOAD, at, MAINLOAD); at += MAINLOAD;
     stage(percent, "UNPACKING THE PROGRAM"); unpack_(b->main + MAINSIZE - MAINLOAD, b->main);       /* in one piece of memory: what is unpacked never catches up with what is still to be read (build.py looks) */

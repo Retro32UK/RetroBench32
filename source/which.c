@@ -14,6 +14,7 @@ static char *amount(char *o, u32 kb) { if (kb >= 10240 && !(kb & 1023)) { o = nu
 static int gayle(void) { int i, j, v, first = 0; for (j = 0; j < 4; j++) { v = 0; B8(0xde1000) = 0; for (i = 0; i < 8; i++) v = v << 1 | B8(0xde1000) >> 7; if (!j) first = v; else if (v != first) return 0; } return first == 0xd0 || first == 0xd1 ? first : 0; }
 static int fatgary(void) { u8 was = B8(0xde0002), a, b; B8(0xde0002) = 0x80; (void)W16(0x0a); a = B8(0xde0002); B8(0xde0002) = 0; (void)W16(0x0a); b = B8(0xde0002); if (!(a & 0x80) || b & 0x80) return 0; B8(0xde0002) = was; return 1; }
 static u32 memsize(int chipmem) { u32 kb = 0; int i; for (i = 0; i < known.mems; i++) if (!(known.mem[i].attr & 2) == !chipmem) kb += (((known.mem[i].upper + 0x7fff) & 0xffff8000) - (known.mem[i].lower & 0xffff8000)) >> 10; return kb; }
+static const char *onname(void) { return known.on == ON_UAE ? "an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "an emulator: Copperline" : known.on == ON_PISTORM ? "an Amiga with a PiStorm" : known.on == ON_PIALL ? "a PiStorm that emulates the chips as well" : known.on == ON_PI4000 ? "an emulator: Pi4000" : known.on == ON_OTHER ? "an emulator or FPGA, it seems" : "no emulator found"; }
 static void report(void) {
     char *o; int i, den = W16(0x7c) & 255, ag = W16(4) >> 8 & 0x7f, fat = fatgary(), gay = fat ? 0 : gayle(), ram = fat ? B8(0xde0043) : 0, ecs, v, r, ntsc = ag >> 4 & 1; const char *m; static const char *const c[] = { "MC68000", "MC68010", "MC68020", "MC68030", "MC68040", "MC68060" };
     for (i = 0; i < 32; i++) if ((W16(0x7c) & 255) != den) den = 0; if (den == 255) den = 0; ecs = den == 0xfc;
@@ -27,7 +28,7 @@ static void report(void) {
     o = hw("Custom animation chip"); if (ag >= 0x20 && (ag & 15) >= 2) { o = put(o, ntsc ? "AGA NTSC Alice 8374, rev " : "AGA PAL Alice 8374, rev "); put(o, (ag & 15) <= 2 ? "0-2" : "3-4"); } else if (ag >= 0x20) { o = put(o, ntsc ? "ECS NTSC " : "ECS PAL "); put(o, fat ? "Super Agnus 8372b 2M" : memsize(1) > 1024 ? "Super Agnus 8375 2M" : "Fatter Agnus 8372a 1M"); } else put(o, ntsc ? "OCS NTSC Agnus 8361/8370 512K" : "OCS PAL Agnus 8367/8371 512K");
     o = put(hw("Other custom chips"), "Paula 8364 (rev "); o = num(o, W16(0x16) & 0xfe, 0); o = put(o, ")"); if (ram && ram != 255) { o = put(o, ", Ramsey (rev "); o = num(o, ram, 0); o = put(o, ")"); } if (gay) { o = put(o, ", Gayle (rev "); o = num(o, gay, 0); put(o, ")"); } else put(o, ", Gary");
     put(hw("Graphics system"), aga ? "Amiga AGA" : ag >= 0x20 && ecs ? "Amiga ECS" : ag >= 0x20 ? "Amiga OCS with an ECS Agnus" : "Amiga OCS");
-    put(hw("Running on"), known.on == ON_UAE ? "an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "an emulator: Copperline" : known.on == ON_PISTORM ? "an Amiga with a PiStorm" : known.on == ON_PI4000 ? "an emulator: Pi4000" : known.on == ON_OTHER ? "an emulator or FPGA, it seems" : "no emulator found"); if (known.host[0]) put(hw(""), known.host);
+    put(onat = hw("Running on"), onname()); if (known.host[0]) put(hw(""), known.host);
     put(hw("Hardware clock"), known.clock || (known.execver < 36 && (B8(0xdc003f) & 15) == 4) ? "clock found" : "not found");
     amount(hw("Max. chip memory"), memsize(1)); amount(hw("Max. fast memory"), memsize(0));
     romversion(&v, &r); o = num(hw("ROM chip version"), v, 0); *o++ = '.'; o = num(o, r, 0); if (kickname(v, r)) { o = put(o, " (Kickstart "); o = put(o, kickname(v, r)); put(o, ")"); }
@@ -35,7 +36,7 @@ static void report(void) {
     if (gay) put(hw("PCMCIA slot"), B8(0xda8000) & 0x40 ? "a card is in it" : "empty"); num(hw("Floppy drives"), known.floppies, 0);
     for (i = 0; i < nhw; i++) { sputs("#W "); sputs(HW[i].name); sputs(": "); sputs(HW[i].is); sputs("\r\n"); }
     for (i = 0; i < known.boards; i++) { char l[40]; struct board *b = &known.board[i]; o = put(l, "#B "); o = num(o, b->maker, 0); *o++ = '/'; o = num(o, b->product, 0); *o++ = ' '; num(o, b->size >> 10, 0); sputs(l); sputs(" KB\r\n"); }
-    for (i = 0; i < known.drives; i++) { char l[100]; struct drive *d = &known.drive[i]; o = put(l, "#H "); o = put(o, d->name); *o++ = ' '; o = put(o, d->dev); *o++ = ' '; o = num(o, d->unit, 0); o = put(o, " MB "); o = num(o, d->mb, 0); o = put(o, " read "); o = num(o, d->read, 0); o = put(o, " write "); o = num(o, d->write, 0); o = put(o, " state "); num(o, d->wrote, 0); sputs(l); sputs("\r\n"); }
+    for (i = 0; i < known.drives; i++) { char l[100]; struct drive *d = &known.drive[i]; o = put(l, "#H "); o = put(o, d->name); *o++ = ' '; o = put(o, d->dev); *o++ = ' '; o = num(o, d->unit, 0); o = put(o, " MB "); o = num(o, d->mb, 0); o = put(o, " read "); o = num(o, d->read, 0); o = put(o, " write "); o = num(o, d->write, 0); o = put(o, " state "); o = num(o, d->wrote, 0); if (d->read) put(o, d->fast ? " fast" : " chip"); sputs(l); sputs("\r\n"); }
 }
 static void hardware(void) { int i; panel(8, 34, 624, 202, "THE HARDWARE, AS WHICHAMIGA DESCRIBES IT"); for (i = 0; i < nhw; i++) { right(216, 54 + i * 11, HW[i].name, SOFT); txt(232, 54 + i * 11, HW[i].is, INK); } }
 static char *boardname(char *o, const struct board *b, int room) {      /* maker and product, as far as they are known */
@@ -43,18 +44,26 @@ static char *boardname(char *o, const struct board *b, int room) {      /* maker
         while (n--) { int is = *p++; if (hit && is == b->product) { if (o < end) *o++ = ' '; while (*p && o < end) *o++ = *p++; *o = 0; return o; } while (*p) p++; p++; } if (hit) return put(o, ": unknown card"); }
     return put(o, "not in the list of known cards");
 }
+/* The memory on its own: reading, writing and copying fast memory, the wait for a single value, and fast to chip, which counts twice because every game and demo
+   does it. A harmonic mean, so that one very good figure does not hide a bad one. 100 is a real 68030 at 50 MHz (an accelerator in an Amiga 2000). Not in the overall score */
+static u32 memscore(void) {
+    static const struct { const char *fast, *slow; u32 is; } M[5] = { { "Fast read", "Slow read", 19327 }, { "Fast write", "Slow write", 26592 }, { "Copy fast-fast", "Copy slow-slow", 11084 }, { "Copy fast-chip", "Copy slow-chip", 2886 }, { "Fast memory, random", "Slow memory, random", 235 } };
+    u32 v, sum = 0; int i; for (i = 0; i < 5; i++) { if (!(v = figure(M[i].fast)) && !(v = figure(M[i].slow))) return 0; sum += i == 4 ? v * 1000 / M[i].is * 100 : M[i].is * 100000 / v * (i == 3 ? 2 : 1); } return sum ? 60000000 / sum : 0;
+}
 static void cards(void) {
-    int i; char l[60], *o; panel(8, 34, 624, 106, "CARDS (ZORRO AND OTHERS WITH AUTOCONFIG)"); panel(8, 144, 624, 92, "MEMORY");
+    int i; char l[80], *o; panel(8, 34, 624, 106, "CARDS (ZORRO AND OTHERS WITH AUTOCONFIG)"); panel(8, 144, 624, 92, "MEMORY");
     for (i = 0; i < known.boards; i++) { struct board *b = &known.board[i]; int y = 54 + i * 9; o = num(l, b->maker, 0); *o++ = '/'; num(o, b->product, 0); txt(24, y, l, SOFT); boardname(l, b, 41); txt(112, y, l, INK); txt(448, y, (b->type & 0xc0) == 0x80 ? "Z3" : "Z2", SOFT); hex(l, b->addr); txt(472, y, l, SOFT); amount(l, b->size >> 10); right(616, y, l, INK); }
     if (!known.boards) { txt(24, 62, "None. Many accelerators and memory cards do not announce themselves this", INK); txt(24, 74, "way: what they bring is listed under MEMORY.", INK); }
     for (i = 0; i < known.mems; i++) { struct mem *m = &known.mem[i]; int y = 164 + i * 9; u32 a = m->lower & 0xffff8000, z = (m->upper + 0x7fff) & 0xffff8000; hex(l, a); txt(24, y, l, SOFT); txt(104, y, "-", SOFT); hex(l, z - 1); txt(120, y, l, SOFT); txt(232, y, m->attr & 2 ? "chip memory" : a >= 0xc00000 && a < 0xe00000 ? "slow memory" : a < 0x1000000 ? "fast memory, 24 bit" : "fast memory, 32 bit", INK); amount(l, (z - a) >> 10); right(496, y, l, INK); }
+    if (memscore()) { o = put(l, "MEMORY SCORE "); num(o, memscore(), 0); right(616, 149, l, GOLD); }
+    if (figure("Fast 4 MB read")) { o = put(l, "4 MB OF IT:  read "); o = num(o, figure("Fast 4 MB read"), 0); o = put(o, ", write "); o = num(o, figure("Fast 4 MB write"), 0); o = put(o, " KB/s, random "); o = num(o, figure("Fast 4 MB random"), 0); put(o, " ns"); txt(24, 226, l, GOLD); }
 }
 static void drives(void) {
     static const char *const no[] = { "not measured", "", "protected", "unsteady", "FAILED", "not possible" }; int i, y; char l[40], *o; panel(8, 34, 624, 202, "HARD DRIVES AND THEIR PARTITIONS");
-    txt(24, 54, "NAME", SOFT); txt(96, 54, "DEVICE", SOFT); right(296, 54, "UNIT", SOFT); right(384, 54, "SIZE", SOFT); right(488, 54, "READ KB/s", SOFT); right(608, 54, "WRITE KB/s", SOFT);
-    for (i = 0; i < known.drives; i++) { struct drive *d = &known.drive[i]; y = 66 + i * 10; txt(24, y, d->name, INK); txt(96, y, d->dev, SOFT); num(l, d->unit, 0); right(296, y, l, SOFT); if (d->mb) { if (d->mb >= 10240) { o = num(l, d->mb * 10 / 1024, 1); put(o, " GB"); } else { o = num(l, d->mb, 0); put(o, " MB"); } right(384, y, l, INK); } num(l, d->read, 0); right(488, y, d->read ? l : "no answer", d->read ? GOLD : SOFT); num(l, d->write, 0); right(608, y, !d->answers ? "" : !d->parted ? "no partition" : d->write ? l : no[d->wrote], d->write ? GOLD : SOFT); }
+    txt(24, 54, "NAME", SOFT); txt(96, 54, "DEVICE", SOFT); right(280, 54, "UNIT", SOFT); right(352, 54, "SIZE", SOFT); txt(368, 54, "INTO", SOFT); right(488, 54, "READ KB/s", SOFT); right(608, 54, "WRITE KB/s", SOFT);
+    for (i = 0; i < known.drives; i++) { struct drive *d = &known.drive[i]; y = 66 + i * 10; txt(24, y, d->name, INK); txt(96, y, d->dev, SOFT); num(l, d->unit, 0); right(280, y, l, SOFT); if (d->mb) { if (d->mb >= 10240) { o = num(l, d->mb * 10 / 1024, 1); put(o, " GB"); } else { o = num(l, d->mb, 0); put(o, " MB"); } right(352, y, l, INK); } if (d->read) txt(368, y, d->fast ? "fast" : "chip", SOFT); num(l, d->read, 0); right(488, y, d->read ? l : "no answer", d->read ? GOLD : SOFT); num(l, d->write, 0); right(608, y, !d->answers ? "" : !d->parted ? "no partition" : d->write ? l : no[d->wrote], d->write ? GOLD : SOFT); }
     if (!known.drives) txt(24, 80, "None found.", INK);
-    txt(24, 200, "Writing is measured if you hold the right button when asked at the start.", SOFT); txt(24, 212, "It puts back what is there, and checks it: no files, no space needed.", SOFT); txt(24, 224, "Floppy drives are left out here.", SOFT);
+    txt(24, 200, "Writing is measured if you hold the right button when asked at the start.", SOFT); txt(24, 212, "It puts back what is there, and checks it: no files, no space needed.", SOFT); txt(24, 224, "INTO: the memory it was read into. Chip holds a fast drive back.", SOFT);
 }
 
 static void three(void) {      /* what the 3D tests found, and in what kind of Amiga */
