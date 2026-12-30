@@ -528,6 +528,8 @@ void crash(u32 kind, u16 *f) {
       if (f != g) { o = put(o, "ADDRESS "); hex(o, *(u32 *)(g + 1)); o = put(o + 9, " "); hex(o, (u32)g[0] << 16 | g[3]); } else for (i = 3; i < 7; i += 2) { hex(o, *(u32 *)(f + i)); o = put(o + 9, " "); } small(2, 24, l); sputs(l); sputs("\r\n");
       for (kind = 0; kind < 2; kind++) { o = put(l, kind ? "A " : "D "); for (i = 0; i < 8; i++) { hex(o, faultregs[kind * 8 + i]); o += 9; } small(0, 32 + kind * 8, l); sputs(l); sputs("\r\n"); }
       o = put(l, c ? "THE PROGRAM IN MEMORY HAS CHANGED, AT " : "The program in memory is as it was loaded. RetroBench32 " VERSION); if (c) { hex(o, c - 1); o = put(o + 9, " (1 KB)"); } small(0, 48, l); sputs(l); sputs("\r\n"); }
+#else
+    { char l[40]; hex(put(l, "CRASH AT "), pc); clearline(29); clearline(30); centre(29, l); }
 #endif
     for (;;) W16(0x180) = 0xf00;
 }

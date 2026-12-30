@@ -144,7 +144,7 @@ The base for everything else. No system is running, interrupts are nearly all of
 #### Memory score
 - **What it does:** Fast read, write, copy and random, and fast to chip, which counts twice, as a harmonic mean. 100 is a real 68030 at 50 MHz.
 - **Why:** Memory decides a lot in games and demos, fast to chip most of all.
-- **What it shows:** It is not in the overall score, so that the scores of 1.18 to 1.22 can still be compared.
+- **What it shows:** It is not in the overall score, so that the scores of 1.18 to 1.23 can still be compared.
 
 #### Data cache read (2 s)
 - **What it does:** Reads the same few bytes again and again (68020 or better).

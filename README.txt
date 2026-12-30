@@ -1,10 +1,10 @@
-RETROBENCH32  version 1.22
+RETROBENCH32  version 1.23
 ==========================
 Karl @ Retro32, retro32.com                 made with Claude Code
 
-RetroBench32-1.22.adf the whole benchmark, with the particle demo
-RetroBench32-1.22.lha the same as a program for a hard drive, with an icon
-particles-1.22.adf    the particle demo with music, on its own disk
+RetroBench32-1.23.adf the whole benchmark, with the particle demo
+RetroBench32-1.23.lha the same as a program for a hard drive, with an icon
+particles-1.23.adf    the particle demo with music, on its own disk
 host.mjs              runs a disk in a Copperline web build and times the host
 source/               everything needed to build all of it
 
@@ -21,7 +21,7 @@ Kickstart 2.0 or newer, hold both mouse buttons while switching on, then choose
 Boot Options, DF1, Use, Boot. This has to be done each time, and changes nothing
 on the hard drive.
 
-FROM A HARD DRIVE: unpack RetroBench32-1.22.lha on the Amiga and start RetroBench32
+FROM A HARD DRIVE: unpack RetroBench32-1.23.lha on the Amiga and start RetroBench32
 with its icon, or in the Shell ("RetroBench32 now" does not ask). It needs about
 900 KB of free memory, 256 KB of it chip memory in one piece. It is the same
 benchmark, with these differences:
@@ -140,7 +140,7 @@ Memory score
   Why    Memory decides a lot in games and demos, fast to chip most of all.
   Shows  100 is a real 68030 at 50 MHz, an accelerator in an Amiga 2000. It
          needs fast or slow memory, is on the page of cards and memory, and is
-         not in the overall score, so that the scores of 1.18 to 1.22 can still
+         not in the overall score, so that the scores of 1.18 to 1.23 can still
          be compared.
 
 Data cache read  (2 s)
@@ -507,7 +507,7 @@ FOR EMULATORS
 The Amiga's own figures say whether the timing is right; they do not say how
 fast the emulator is. host.mjs does: it prints how long the host needed for a
 picture in every test. For example:
-  node host.mjs pkg A1200 kick31.rom RetroBench32-1.22.adf
+  node host.mjs pkg A1200 kick31.rom RetroBench32-1.23.adf
 FLOPPY=800 in the environment loads faster (the Floppy figure is then not a
 real one). You need your own Kickstart; none is included.
 
@@ -522,7 +522,9 @@ to Origin-m68k for finding that hard drives were measured too slowly on ECS
 machines with an accelerator, and for the ideas to count AGA-Storm as an
 emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to
 give fast to chip more weight. Also for finding that the 4 MB test of 1.21 wrote
-past the end of its memory, and for the fix that is in 1.22.
+past the end of its memory, and for the fix that is in 1.22. 1.23 has more
+of his: the finer 3D score, the cards, memory and drives in the saved file, and
+the finding that looking at the clock too often made a PiStorm seem slower.
 to Dave, Retro32's local AI model (Qwen 35b), who read the source and found that
 very fast drives could overrun a text buffer in the QR code.
 
@@ -535,7 +537,7 @@ xSysInfo. How the chips are told apart follows xSysInfo by Stefan Reinauer
 (BSD-2-Clause, notice at the end). The film was made by source/assets.py, the
 demo's music by source/lofi.py and lofi.c; use the film, the music and its
 sounds as you like. Not under the GPL: 30 seconds of the song "Only Amiga Makes
-It Possible" on RetroBench32-1.22.adf (only the MP3 test plays it), and the names
+It Possible" on RetroBench32-1.23.adf (only the MP3 test plays it), and the names
 and logos of Retro32, SPAG (Stamford Peterborough Amiga Group,
 spagamiga.co.uk), Nivrig Games, TerribleFire, Amiga Addict, NetSupport, 247
 Connect, JMC and Claude (Anthropic). They belong to their owners. The name and
