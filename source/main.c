@@ -211,6 +211,7 @@ static void t_mem(void) {
         if (bt->fastsize >= 4194304) {      /* the same with 4 MB: more than the second cache of a PiStorm's processor holds. Not in the score */
             t = now(); n = 0; do { chipread(f + (n << 10 & 4194303), 16384); n += 64; } while (now() - t < SECS(2)); result("Fast 4 MB read", per(n, now() - t, 1), 0, "KB/s");
             t = now(); n = 0; do { fill(f + (n << 10 & 4194303), 65536); n += 64; } while (now() - t < SECS(2)); result("Fast 4 MB write", per(n, now() - t, 1), 0, "KB/s");
+            p = (u32 **)f;
             for (a = n = 0; n < 65536; n++) { b = (a * 1021 + 1031) & 65535; p[a * 16] = (u32 *)&p[b * 16]; a = b; }
             t = now(); n = 0; do { p = (u32 **)f + (n << 10 & 65535) * 16; chase(p, 256); n += 4; } while (now() - t < SECS(1)); t = now() - t; result("Fast 4 MB random", t * 1000 / n * 10 / (E / 1000 * 1024 / 100), 0, "ns"); }
         if (is020) { n = cacheread(2, 1); result("Data cache read", n, 0, "KB/s"); } }
