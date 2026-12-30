@@ -53,7 +53,7 @@ How much a drive delivers in a second. 1,000 KB/s is a floppy disk's worth in un
 
 SysInfo and xSysInfo each have a Dhrystone test, but not the same one. So the same healthy Amiga gets two different figures. It is like miles and kilometres: both right, never to be mixed.
 
-RetroBench32 1.21 measures both, one after the other:
+RetroBench32 measures both, one after the other:
 
 | | What it is | What it is for |
 |---|---|---|

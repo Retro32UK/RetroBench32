@@ -12,10 +12,10 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 
 | File | What it is |
 |---|---|
-| [RetroBench32-1.21.adf](RetroBench32-1.21.adf) | the whole benchmark, with the particle demo |
-| [RetroBench32-1.21.lha](RetroBench32-1.21.lha) | the same benchmark as a program for your hard drive, with an icon |
-| [particles-1.21.adf](particles-1.21.adf) | just the particle demo and its music |
-| [RetroBench32-1.21.zip](RetroBench32-1.21.zip) | both disks, the README and the source |
+| [RetroBench32-1.22.adf](RetroBench32-1.22.adf) | the whole benchmark, with the particle demo |
+| [RetroBench32-1.22.lha](RetroBench32-1.22.lha) | the same benchmark as a program for your hard drive, with an icon |
+| [particles-1.22.adf](particles-1.22.adf) | just the particle demo and its music |
+| [RetroBench32-1.22.zip](RetroBench32-1.22.zip) | both disks, the README and the source |
 
 ## What it does
 
@@ -43,7 +43,7 @@ A disk in DF1: comes after the hard drive, so the Amiga starts from the hard dri
 
 ## From a hard drive
 
-Unpack [RetroBench32-1.21.lha](RetroBench32-1.21.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
+Unpack [RetroBench32-1.22.lha](RetroBench32-1.22.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
 
 - It takes over the whole Amiga: save your work first. A restart (CTRL and both Amiga keys) is the way back
 - Before that, every file system is asked to write what it still has and then to stop, so that nothing is left half written
@@ -144,7 +144,7 @@ The base for everything else. No system is running, interrupts are nearly all of
 #### Memory score
 - **What it does:** Fast read, write, copy and random, and fast to chip, which counts twice, as a harmonic mean. 100 is a real 68030 at 50 MHz.
 - **Why:** Memory decides a lot in games and demos, fast to chip most of all.
-- **What it shows:** It is not in the overall score, so that the scores of 1.18 to 1.21 can still be compared.
+- **What it shows:** It is not in the overall score, so that the scores of 1.18 to 1.22 can still be compared.
 
 #### Data cache read (2 s)
 - **What it does:** Reads the same few bytes again and again (68020 or better).
@@ -326,7 +326,7 @@ To [TerribleFire](https://github.com/terriblefire) for letting us use the TF too
 
 To the SPAG A team: Mic, James and Jon.
 
-To [Origin-m68k](https://github.com/Origin-m68k), for finding that hard drives were measured too slowly on ECS machines with an accelerator, and for the ideas to count AGA-Storm as an emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to give fast to chip more weight.
+To [Origin-m68k](https://github.com/Origin-m68k), for finding that hard drives were measured too slowly on ECS machines with an accelerator, and for the ideas to count AGA-Storm as an emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to give fast to chip more weight. Also for finding that the 4 MB test of 1.21 wrote past the end of its memory, and for the fix that is in 1.22 ([#2](https://github.com/Retro32UK/RetroBench32/pull/2)).
 
 To Andrew Hutchings for [Copperline](https://github.com/CopperlineHQ/copperline), the emulator much of the testing is done in.
 

@@ -26,7 +26,8 @@ for cpu, flag, name in (('00', '-m68000', 'cpu_00'), ('20', '-m68020-60 -msoft-f
     sh('%sld -r %s -o b/set%s.o && %sobjcopy --redefine-sym cpu_set=%s --keep-global-symbol=%s b/set%s.o' % (P, ' '.join(o), cpu, P, name, name, cpu))
     assert not [l for l in subprocess.check_output(P + 'nm -u b/set%s.o' % cpu, shell=True, text=True).split() if l not in ('U', 'BSIN', 'rq_table')]; sets.append('b/set%s.o' % cpu)
 sh('%sgcc -m68020-60 -mhard-float -O2 -ffast-math -ffreestanding -fomit-frame-pointer -c fpu.c -o b/fpu.o' % P)
-sh('%sgcc -m68000 %s -DLOADER -c libc.c -o b/libc.o' % (P, F))      # without malloc: only libmad asks for it, and has its own; sh('%sgcc -m68000 %s -c hd.c -o b/hd.o' % (P, F.replace('-O2', '-Os')))
+sh('%sgcc -m68000 %s -DLOADER -c libc.c -o b/libc.o' % (P, F))      # without malloc: only libmad asks for it, and has its own
+sh('%sgcc -m68000 %s -c hd.c -o b/hd.o' % (P, F.replace('-O2', '-Os')))
 sh('%sgcc -m68000 %s -fno-inline-functions -fno-inline-small-functions -fno-inline-functions-called-once -fno-ipa-cp -fno-ipa-sra -fno-ipa-icf -mtune=68020-60 -falign-functions=16 -falign-loops=16 -c dhry21.c -o b/dhry21.o && %sobjcopy --redefine-sym __mulsi3=mul21 b/dhry21.o' % (P, F, P))      # as xSysInfo is compiled
 sh('gcc -O2 -w -o b/pack pack.c')
 rows = re.findall(r'\{([^{}]*)\},?\s*//', open('ext/font8x8_basic.h').read()); assert len(rows) == 128; open('b/barfont.h', 'w').write('static const u8 BARFONT[95][8] = { %s };\n' % ', '.join('{ %s }' % ', '.join(str(int('{:08b}'.format(int(v, 16))[::-1], 2)) for v in r.split(',')) for r in rows[32:127]))
