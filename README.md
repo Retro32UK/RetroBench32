@@ -328,6 +328,8 @@ To the SPAG A team: Mic, James and Jon.
 
 To [Origin-m68k](https://github.com/Origin-m68k), for finding that hard drives were measured too slowly on ECS machines with an accelerator, and for the ideas to count AGA-Storm as an emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to give fast to chip more weight. Also for finding that the 4 MB test of 1.21 wrote past the end of its memory, and for the fix that is in 1.22 ([#2](https://github.com/Retro32UK/RetroBench32/pull/2)).
 
+To Dave, Retro32's local AI model (Qwen 35b), who read the source and found that very fast drives could overrun a text buffer in the QR code.
+
 To Andrew Hutchings for [Copperline](https://github.com/CopperlineHQ/copperline), the emulator much of the testing is done in.
 
 ## Licence
