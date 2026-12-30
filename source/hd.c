@@ -108,7 +108,7 @@ static void hostname(void) {       /* more about it: the Pi's model out of its d
 static int isnode(u32 p) { return p > 1024 && !(p & 1); }
 static int disk(const char *n) { for (; *n; n++) { char a = n[0] | 32, b = n[1] ? n[1] | 32 : 0, c = b && n[2] ? n[2] | 32 : 0; if ((a == 's' && b == 'c' && c == 's') || (a == 'i' && b == 'd' && c == 'e') || (a == 'a' && b == 't' && c == 'a') || (a == 'n' && b == 'v' && c == 'm') || (a == 'u' && b == 'a' && c == 'e')) return 1; } return 0; }
 
-static struct { u32 start, blocks, mask; int shift, near; } where[MAXDRIVES];
+struct where where[MAXDRIVES];
 #include "save.c"
 void hd(struct boot *b, u32 sys, const struct io *own) {
     const char *name[8]; char l[90], *o; int n = 0, i, k, unit, write = 0, y, v2 = *(u16 *)(sys + 20) >= 37; u32 node, cache = 0, expansion; u8 *mem, *far = 0, *low = *(u8 **)b + 0x10000; struct io io;

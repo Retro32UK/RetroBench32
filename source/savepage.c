@@ -1,15 +1,25 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
    Saves the results: what it says and asks, and what is in the file. Included by menu.c; save.c does it. */
 #include "save.h"
+#ifdef DEBUGDISK
+extern char dbg[], *dend;
+#define SOMETHING (dhrys || dend != dbg)
+#else
+#define SOMETHING dhrys
+#endif
 static char *col(char *o, const char *from, int n) { while (o - from < n) *o++ = ' '; *o = 0; return o; }
 static void savetext(void) {
-    char *o = (char *)chip + 0x3c000, *line; int i, sect_ = -1; u32 s = overall(); saving.text = o; o = put(o, "RetroBench32 " VERSION ", retro32.com\n\n"); line = o; o = machine(o); o = put(o, "\n"); if (known.on) { o = put(o, known.on == ON_UAE ? "In an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "In an emulator: Copperline" : known.on == ON_PI4000 ? "In an emulator: Pi4000" : known.on == ON_OTHER ? "In an emulator or FPGA, it seems" : known.on == ON_PIALL ? "In an emulator: a PiStorm that emulates the chips as well" : "With a PiStorm"); o = put(o, "\n"); }
+    char *o = (char *)chip + 0x3c000, *line; int i, sect_ = -1; u32 s = overall(); saving.text = o; o = put(o, "RetroBench32 " VERSION KIND ", retro32.com\n\n"); line = o; o = machine(o); o = put(o, "\n"); if (known.on) { o = put(o, known.on == ON_UAE ? "In an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "In an emulator: Copperline" : known.on == ON_PI4000 ? "In an emulator: Pi4000" : known.on == ON_OTHER ? "In an emulator or FPGA, it seems" : known.on == ON_PIALL ? "In an emulator: a PiStorm that emulates the chips as well" : "With a PiStorm"); o = put(o, "\n"); }
     if (s) { o = put(o, "\n"); line = o; o = put(o, "OVERALL SCORE"); o = col(o, line, 26); o = num(o, s, 0); o = put(o, "\n"); }
     if (memscore()) { if (!s) o = put(o, "\n"); line = o; o = put(o, "MEMORY SCORE"); o = col(o, line, 26); o = num(o, memscore(), 0); o = put(o, "   (100: a 68030 at 50 MHz)\n"); }
     for (i = 0; i < nr; i++) { if (R[i].sect / 10 != sect_) { sect_ = R[i].sect / 10; o = put(o, "\n"); } line = o; o = put(o, R[i].name); o = col(o, line, 26); o = num(o, R[i].value, R[i].dec); o = put(o, " "); o = put(o, R[i].unit); o = put(o, "\n"); }
     if (dhrys) o = put(o, "\nThe score goes by the Dhrystones of SysInfo. Dhrystones 2.1 are there to compare with xSysInfo.\n");
     if (known.drives) { o = put(o, "\nHard drives\n"); for (i = 0; i < known.drives; i++) { struct drive *d = &known.drive[i]; if (!d->read) continue; line = o; o = put(o, d->name); o = put(o, " "); o = put(o, d->dev); o = put(o, " "); o = num(o, d->unit, 0); o = col(o, line, 34); o = put(o, "read "); o = num(o, d->read, 0); if (d->write) { o = put(o, ", write "); o = num(o, d->write, 0); } o = put(o, d->fast ? " KB/s, into fast memory\n" : " KB/s, into chip memory\n"); } }
-    qrfill(); o = put(o, "\nFor the world ranking, open this address:\n"); o = put(o, qrtext); o = put(o, "\n"); saving.length = o - saving.text;
+    if (dhrys) { qrfill(); o = put(o, "\nFor the world ranking, open this address:\n"); o = put(o, qrtext); o = put(o, "\n"); } 
+#ifdef DEBUGDISK
+    if (dend != dbg) { o = put(o, "\n===== DEBUG =====\n"); o = put(o, dbg); }
+#endif
+    saving.length = o - saving.text;
 }
 static u8 scr[2]; static u16 sleft[2], sfull[2];     /* the timers the system had in CIA A: we use them ourselves */
 void ciaget(void) {         /* for each timer what is left, and what it starts again from: only a forced load shows that */
@@ -23,8 +33,8 @@ void ciaput(void) {
 static void saveresults(void) {
     static const char *const say_[6] = { "SAVED", "THERE IS NO DISK IN THE DRIVE", "THE DISK IS WRITE PROTECTED", "THIS DISK CANNOT BE USED", "THERE IS NOT ENOUGH FREE SPACE", "IT COULD NOT BE SAVED" }; char l[60]; int e, was, hosted = saving.all != 0;
     for (;;) {
-        header("SAVE RESULTS"); panel(8, 40, 624, 176, nr > 3 && dhrys ? "AS A TEXT FILE" : "NOTHING TO SAVE YET");
-        if (!dhrys) { txt(24, 76, "Run the tests first, then come back here.", INK); txt(24, 243, "ESC, RIGHT BUTTON: MENU", INK); pagelist(1); released(); while (!(input() & (I_BACK | I_GO))) { u32 f = frames; while (frames == f) ; } break; }
+        header("SAVE RESULTS"); panel(8, 40, 624, 176, SOMETHING ? "AS A TEXT FILE" : "NOTHING TO SAVE YET");
+        if (!(SOMETHING)) { txt(24, 76, "Run the tests first, then come back here.", INK); txt(24, 243, "ESC, RIGHT BUTTON: MENU", INK); pagelist(1); released(); while (!(input() & (I_BACK | I_GO))) { u32 f = frames; while (frames == f) ; } break; }
         if (hosted && everoc) {     /* what the system has in memory went through that as well */
             txt(24, 76, "Not after the processor's speed was changed: to be on the safe side,", INK); txt(24, 88, "nothing is written to a hard drive any more until the next restart.", INK); txt(24, 108, "The code under RESULTS has everything in it: take a photo of that.", SOFT);
             txt(24, 243, "ESC, RIGHT BUTTON: MENU", INK); pagelist(1); released(); while (!(input() & (I_BACK | I_GO))) { u32 f = frames; while (frames == f) ; } break; }

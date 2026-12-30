@@ -10,3 +10,4 @@ struct mem { u32 lower, upper, free; u16 attr; };
 struct known { struct drive drive[MAXDRIVES]; struct board board[MAXBOARDS]; struct mem mem[MAXMEMS]; u16 drives, boards, mems, floppies, clock, cd32, cdtv, execver, execrev, done, on; char host[40]; };
 enum { ON_UNKNOWN, ON_UAE, ON_COPPERLINE, ON_PISTORM, ON_OTHER, ON_PI4000, ON_PIALL };       /* what gave itself away. ON_PIALL: a PiStorm that emulates the custom chips as well (AGA-Storm) */
 extern struct known known;
+struct where { u32 start, blocks, mask; int shift, near; }; extern struct where where[MAXDRIVES];

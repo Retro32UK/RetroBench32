@@ -25,6 +25,11 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TH 128
 #define COPSIZE 2048
 #define VERSION "1.22"
+#ifdef DEBUGDISK
+#define KIND " DEBUG"
+#else
+#define KIND ""
+#endif
 #define WORK 0x4000
 #define WORKSIZE 0x28000
 #define EXTRA (WORK + WORKSIZE)       /* 80 KB more */
@@ -490,9 +495,11 @@ int main(struct boot *b) {
     for (v = 1;; v = 0) if (options(v)) demo();
 #endif
 #ifndef PARTDEMO
-    sputs("\r\n#M RetroBench32 " VERSION ": "); machine(l); sputs(l); sputs("\r\n"); datacache(); look(); { extern u32 emu68(void); if (cpukind == 4 && !known.on && emu68()) known.on = ON_PISTORM; } step(99, "LISTING WHAT IS IN THIS AMIGA");
+    sputs("\r\n#M RetroBench32 " VERSION KIND ": "); machine(l); sputs(l); sputs("\r\n"); datacache(); look(); { extern u32 emu68(void); if (cpukind == 4 && !known.on && emu68()) known.on = ON_PISTORM; } step(99, "LISTING WHAT IS IN THIS AMIGA");
     if (b->loadlines) result("Floppy, sequential", (b->loadbytes >> 6) * hz * 10 / 16 / b->loadlines, 1, "KB/s"); if (b->hdspeed) result("Hard disk read", b->hdspeed, 0, "KB/s"); report(); step(100, "READY"); starting = 0;
+#ifndef DEBUGDISK
     if (!(CIAA(0) & 0x80)) { if (options(0)) demo(); }        /* fire held down: straight to it */
+#endif
     menu();
 #endif
 }
