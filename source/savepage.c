@@ -75,7 +75,7 @@ static char *savedetails(char *o) {
     if (known.drives) o = put(o, "Name, device and unit             Size       Into   Read KB/s   Write KB/s\n");
     o = savedrives(o, 1);
 
-    o = put(o, "\nComparisons\n");
+    if (xdhrys || chipspeed || mark3d || dhrys) o = put(o, "\nComparisons\n");
     if (xdhrys) o = savevalue(o, "xSysInfo MIPS", ratio100(xdhrys, 1757), 2, "\n");
     if (chipspeed) o = savevalue(o, "Chip read vs A600", chipspeed, 2, " x\n");
     if (mark3d) {

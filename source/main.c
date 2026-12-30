@@ -25,7 +25,7 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TH 128
 #define COPSIZE 2048
 #define RELEASE "1.23"      /* what is being worked on */
-#define BUILD "001"         /* the debug versions on the way there: one more for each that is given to anybody */
+#define BUILD "002"         /* the debug versions on the way there: one more for each that is given to anybody */
 #ifdef DEBUGDISK
 #define VERSION RELEASE "." BUILD
 #define KIND " DEBUG"
@@ -171,22 +171,37 @@ static void done(void) { sputs("#E\r\n"); sect++; count++; hold(hz * 3 / 2); }  
 /* ===== the tests ===== */
 static void bare(int d, u16 con0, int wide); static void big2(int x, int y, const char *s, int c, int size);
 __asm__(".globl Arr_2_Glob\n.set Arr_2_Glob, texture"); extern int dhry21_init(void); extern void dhry21(u32); static u32 mhz, dhrys, xdhrys, mips, mflops, chipspeed;
-static u32 batch(void (*f)(u32), u32 *ticks) {        /* how often, in five seconds, and how long that took exactly */
-    u32 n = 1, t, u, all = 0; for (;;) { t = now(); f(n); u = now() - t; if (u > E / 20) break; n *= 2; }
-    t = now(); do { f(n); all += n; } while (now() - t < SECS(5)); *ticks = now() - t; return all;
+/* How often in a while, and how long that took exactly. A look at the clock goes out to the CIA and takes 20 microseconds on a PiStorm: as long as reading 256 KB of its
+   memory. So there are 50 ms or so between two looks. Where it is so was found by Origin-m68k, from the Dhrystones 2.1 */
+static u32 timed(void (*f)(u32), u32 len, u32 *ticks) {
+    u32 n = 1, t, u, all = 0, least = len / 8 < E / 20 ? len / 8 : E / 20; for (;;) { t = now(); f(n); u = now() - t; if (u > least) break; n *= 2; }
+    t = now(); do { f(n); all += n; } while (now() - t < len); *ticks = now() - t; return all;
 }
+static u32 batch(void (*f)(u32), u32 *ticks) { return timed(f, SECS(5), ticks); }
 static void t_sys(void) {
     static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t, n;
     section("PROCESSOR"); screen(0, 0, 0, 0, 0); go();
     n = batch(adds, &t); mhz = per(n, t, cyc[cpukind]) / 10000; result("Clock", mhz, 2, "MHz");
     depth = 3; for (n = 0; n < 61440 / 4; n++) ((u32 *)work)[n] = 0; big2(160, 112, "THE PROCESSOR AT WORK", 1, 2); showplanes(work, 20480); bare(3, 0xb200, aga); colour(1, 0x88aaee); colour(0, 0x000011);      /* the kind of picture that SysInfo has on show meanwhile: it takes its share of the bus */
     n = batch(dhry, &t); dhrys = per(n, t, 1); screen(0, 0, 0, 0, 0); result("Dhrystones", dhrys, 0, "as SysInfo"); mips = dhrys * 100 / 958; result("MIPS", mips, 2, "as SysInfo");
-    dhry21_init(); { u32 n21 = 0, some = is020 ? 50 : 10; t = now(); do { dhry21(some); n21 += some; } while (now() - t < SECS(3)); xdhrys = per(n21, now() - t, 1); } result("Dhrystones 2.1", xdhrys, 0, "as xSysInfo");       /* to compare with only: it is in no score */
+    dhry21_init(); n = timed(dhry21, SECS(3), &t); xdhrys = per(n, t, 1); result("Dhrystones 2.1", xdhrys, 0, "as xSysInfo");       /* to compare with only: it is in no score */
     if (fpu) { n = batch(fpu_ops, &t); mflops = per(n, t, 20) / 10000; result("MFLOPS", mflops, 2, "add+mul"); }
     done();
 }
-static u32 fastread(u8 *f, u32 longs, int secs, int part) { u32 t = now(), n = 0; int i, k = 32768 / longs; do { for (i = 0; i < k; i++) chipread(f, longs); n += 128; } while (now() - t < SECS(secs) / part); return per(n, now() - t, 1); }
-static u32 cacheread(int secs, int part) { u32 t = now(), n = 0; do { hotread(bt->fast, 128); n += 64; } while (now() - t < SECS(secs) / part); return per(n, now() - t, 1); }
+/* the pieces of the memory tests, n of them */
+static u8 *mem_; static u32 memat;
+static void mread(u32 n) { while (n--) { chipread(mem_, 16384); chipread(mem_, 16384); } }
+static void mhot(u32 n) { hotread(mem_, 128 * n); }
+static void mfill(u32 n) { while (n--) fill(mem_, 65536); }
+static void mcopy(u32 n) { BUFFERED(while (n--) bcopy32(mem_, mem_ + 32768, 512)); }
+static void mchase(u32 n) { while (n--) chase(mem_, 256); }
+static void mread4(u32 n) { while (n--) chipread(mem_ + (memat++ << 16 & 4194303), 16384); }
+static void mfill4(u32 n) { while (n--) fill(mem_ + (memat++ << 16 & 4194303), 65536); }
+static void mchase4(u32 n) { while (n--) chase(mem_ + (memat++ << 18 & 4194303), 256); }
+static u32 kbs(void (*f)(u32), u8 *p, u32 len, u32 kb) { u32 t, n; mem_ = p; memat = 0; n = timed(f, len, &t); return per(n, t, kb); }
+static u32 fastread(u8 *f, u32 len) { return kbs(mread, f, len, 128); }
+static u32 cacheread(u32 len) { return kbs(mhot, bt->fast, len, 64); }
+static u32 nsec(void (*f)(u32), u8 *p, u32 len) { u32 t, n; mem_ = p; memat = 0; n = timed(f, len, &t) * 4; t = t * 1000 / n * 10 / (E / 1000 * 1024 / 100); return t ? t : 1; }        /* for one of 4096 */
 /* Kickstart leaves the data cache of a 68030 off, and only SetPatch puts it on: started from the disk it would never be. So it is done here, once it is
    certain that this card keeps the chip memory and the registers out of the cache: they change without the processor knowing */
 static void hex(char *o, u32 v);
@@ -199,35 +214,37 @@ static void datacache(void) {
     if (!ok) cacr(0x2100, 0x0808); __asm__ volatile("move.w %0,%%sr" : : "d"(sr) : "cc", "memory"); { char l[12]; hex(l, cacr(0, 0)); sputs(ok ? "#DC on " : "#DC off "); sputs(l); sputs("\r\n"); }
 }
 static void look(void) {           /* before the menu: the clock, and whether the cache holds data */
-    static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t = now(), n = 0, a, b; do { adds(is020 ? 400 : 100); n += is020 ? 400 : 100; } while (now() - t < SECS(1) / 4); mhz = per(n, now() - t, cyc[cpukind]) / 10000; uncached = 0;
+    static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t, n, a, b; n = timed(adds, SECS(1) / 4, &t); mhz = per(n, t, cyc[cpukind]) / 10000; uncached = 0;
     if ((cpukind == 2 || cpukind == 3) && known.on != ON_UAE && known.on != ON_PISTORM && known.on != ON_PIALL) { extern void divs_(u32); u32 m; t = now(); n = 0; do { divs_(40); n += 40; } while (now() - t < SECS(1) / 8); m = per(n, now() - t, 23080) / 100000; sputs("#C "); { char l[20]; num(l, m, 2); sputs(l); } sputs("\r\n"); if (m > mhz + mhz / 4 && m < mhz * 6) mhz = m, uncached = 1; }
-    if (cpukind < 3 || !bt->fast) return; a = cacheread(1, 8); b = fastread(bt->fast, 16384, 1, 8); cached = a > b + b / 3 ? 1 : -1;
+    if (cpukind < 3 || !bt->fast) return; a = cacheread(SECS(1) / 8); b = fastread(bt->fast, SECS(1) / 8); cached = a > b + b / 3 ? 1 : -1;
 }
 static void t_mem(void) {
     u32 t, n; u8 *f = bt->fast; int k;
     static const char *const nm[4] = { "Chip read", "Copy chip-chip", "Copy fast-chip", "Copy fast-fast" }, *const sl[4] = { 0, 0, "Copy slow-chip", "Copy slow-slow" }; int slow = (u32)f >= 0xc00000 && (u32)f < 0xe00000;
     section("MEMORY"); screen(0, 0, 0, 0, 0); go();
     for (k = 0; k < (f ? 4 : 2); k++) {
-        t = now(); n = 0; do { if (k == 0) chipread(work, 4096); else BUFFERED(bcopy32(k == 1 ? work : f, k == 3 ? f + 32768 : work + 65536, 512)); n += 16; } while (now() - t < SECS(3)); n = per(n, now() - t, 1); if (!k) chipspeed = n * 100 / 2545; result(slow && k > 1 ? sl[k] : nm[k], n, 0, "KB/s");
+        if (k == 3) { result(slow ? sl[k] : nm[k], kbs(mcopy, f, SECS(3), 16), 0, "KB/s"); break; }
+        t = now(); n = 0; do { if (k == 0) chipread(work, 4096); else BUFFERED(bcopy32(k == 1 ? work : f, work + 65536, 512)); n += 16; } while (now() - t < SECS(3)); n = per(n, now() - t, 1); if (!k) chipspeed = n * 100 / 2545; result(slow && k > 1 ? sl[k] : nm[k], n, 0, "KB/s");
     }
-    if (f) { u32 **p = (u32 **)f, a = 0, b; const char *w = slow ? "Slow read" : "Fast read"; n = fastread(f, 16384, 3, 1); result(w, n, 0, "KB/s");
-        t = now(); n = 0; do { fill(f, 65536); n += 64; } while (now() - t < SECS(3)); n = per(n, now() - t, 1); result(slow ? "Slow write" : "Fast write", n, 0, "KB/s");
+    if (f) { u32 **p = (u32 **)f, a = 0, b; const char *w = slow ? "Slow read" : "Fast read"; n = fastread(f, SECS(3)); result(w, n, 0, "KB/s");
+        result(slow ? "Slow write" : "Fast write", kbs(mfill, f, SECS(3), 64), 0, "KB/s");
         { u32 k, best = 0; for (k = 0; k < 4; k++) {        /* 64 KB from one end to the other and back, in no order a cache could make use of; how they lie in the chips of a card makes a difference: the best of four places */
             u32 at = ((u32)f + 15 & ~15) - (u32)f + k * 37 * 1024; if (at + 65536 > bt->fastsize) break; p = (u32 **)(f + at); a = 0; for (n = 0; n < 4096; n++) { b = (a * 1021 + 1031) & 4095; p[a * 4] = (u32 *)&p[b * 4]; a = b; }
-            t = now(); n = 0; do { chase(p, 256); n += 4; } while (now() - t < SECS(1) / 2); t = now() - t; t = t * 1000 / n * 10 / (E / 1000 * 1024 / 100); if (!best || t < best) best = t; }
+            t = nsec(mchase, (u8 *)p, SECS(1) / 2); if (!best || t < best) best = t; }
           if (best) result(slow ? "Slow memory, random" : "Fast memory, random", best, 0, "ns"); }
         if (bt->fastsize >= 4194304) {      /* the same with 4 MB: more than the second cache of a PiStorm's processor holds. Not in the score */
-            t = now(); n = 0; do { chipread(f + (n << 10 & 4194303), 16384); n += 64; } while (now() - t < SECS(2)); result("Fast 4 MB read", per(n, now() - t, 1), 0, "KB/s");
-            t = now(); n = 0; do { fill(f + (n << 10 & 4194303), 65536); n += 64; } while (now() - t < SECS(2)); result("Fast 4 MB write", per(n, now() - t, 1), 0, "KB/s");
+            result("Fast 4 MB read", kbs(mread4, f, SECS(2), 64), 0, "KB/s");
+            result("Fast 4 MB write", kbs(mfill4, f, SECS(2), 64), 0, "KB/s");
             p = (u32 **)f;      /* back to the start: the test before this one left it 111 KB further on, and the chain is exactly as long as the memory. Found and fixed by Origin-m68k */
             for (a = n = 0; n < 65536; n++) { b = (a * 1021 + 1031) & 65535; p[a * 16] = (u32 *)&p[b * 16]; a = b; }
-            t = now(); n = 0; do { p = (u32 **)f + (n << 10 & 65535) * 16; chase(p, 256); n += 4; } while (now() - t < SECS(1)); t = now() - t; result("Fast 4 MB random", t * 1000 / n * 10 / (E / 1000 * 1024 / 100), 0, "ns"); }
-        if (is020) { n = cacheread(2, 1); result("Data cache read", n, 0, "KB/s"); } }
-    n = fastread((u8 *)0xf80000, 16384, 2, 1); result("Kickstart ROM read", n, 0, "KB/s");
+            result("Fast 4 MB random", nsec(mchase4, f, SECS(1)), 0, "ns"); }
+        if (is020) { n = cacheread(SECS(2)); result("Data cache read", n, 0, "KB/s"); } }
+    n = fastread((u8 *)0xf80000, SECS(2)); result("Kickstart ROM read", n, 0, "KB/s");
     done();
 }
+static void munpack(u32 n) { while (n--) memat = cpu->unpack(asset(A_PACK), big) >> 6; }
 static void t_unpack(void) {
-    u32 t, n = 0; section("UNPACK (LZ)"); screen(0, 0, 0, 0, 0); go(); t = now(); do n += cpu->unpack(asset(A_PACK), big) >> 6; while (now() - t < SECS(5)); result("Unpack", per(n, now() - t, 10) / 16, 1, "KB/s"); done();
+    u32 t, n; section("UNPACK (LZ)"); screen(0, 0, 0, 0, 0); go(); n = timed(munpack, SECS(5), &t); n *= memat; result("Unpack", per(n, t, 10) / 16, 1, "KB/s"); done();
 }
 static u8 *chunkyscreen(void) { int d = aga ? 8 : 5, s = !aga && is020 ? 3 : 0; depth = d; showplanes(work + s * 8000, 8000); { u32 *p = (u32 *)work; int i; for (i = 0; i < (d + s) * 2000; i++) *p++ = 0; } screen(d, aga ? 0x0211 : 0x5200, aga ? 2 : 0, 0, 0); ramp(); return work + s * 8000; }       /* s: room before it, see showbytes */
 static void showbytes(u8 *p);
@@ -281,7 +298,7 @@ static void t_mix(void) {
     static s8 wave[1024]; static u32 pos[16], step[16]; static s16 vol[16]; static const s16 semi[8] = { 262, 330, 392, 494, 523, 659, 784, 988 }; u32 t, n = 0, w = 0; int i; s8 *b = (s8 *)extra; u32 per_ = (E * 5) / 22050, playing = 0;
     section("MIXING 16 VOICES"); screen(0, 0, 0, 0, 0); for (i = 0; i < 1024; i++) wave[i] = (SN(i) >> 9) + (SN(i * 3) >> 10) + (SN(i * 5) >> 11);
     for (i = 0; i < 16; i++) { pos[i] = 0; step[i] = (u32)semi[i & 7] * (i & 8 ? 3047 : 3040); vol[i] = 14; } for (i = 0; i < 65536 / 4; i++) ((u32 *)b)[i] = 0;
-    go(); t = now(); do { for (i = 0; i < 16; i++) vol[i] = 6 + (SN(n * 3 + i * 200) >> 12); cpu->mix(b + w, 512, wave, pos, step, vol, 16); w = (w + 512) & 0xffff; n += 512; if (n == 16384 && now() - t < E / 2) { audio(0, b, 65536, per_, 40); audio(1, b, 65536, per_, 40); W16(0x96) = 0x8203; playing = 1; } } while (now() - t < SECS(3) && !(playing && n >= 65536)); 
+    go(); t = now(); do { for (i = 0; i < 16; i++) vol[i] = 6 + (SN(n * 3 + i * 200) >> 12); cpu->mix(b + w, 512, wave, pos, step, vol, 16); w = (w + 512) & 0xffff; n += 512; if (n == 16384 && now() - t < E / 2) { audio(0, b, 65536, per_, 40); audio(1, b, 65536, per_, 40); W16(0x96) = 0x8203; playing = 1; } } while (n & 4095 || now() - t < SECS(3) && !(playing && n >= 65536)); 
     t = now() - t; result("Mixing 16 voices", per(n, t, 1) / 220, 2, "x live"); if (playing) hold(hz); hush(); done();
 }
 #define FR 576              /* samples for each side from a frame, at half the rate */
@@ -289,13 +306,13 @@ static void t_mix(void) {
 static s8 pl[FR] __attribute__((aligned(4))), pr[FR] __attribute__((aligned(4)));
 static void playmp3(int low) {      /* 30 seconds of a song, played while it is decoded; what counts is the time the decoder takes */
     u32 u, smp, busy = 0, wr = 0, rd = 0, start = 0, sec = 0, late = 0, i, x; s8 *b = (s8 *)work; int first = 1, k; const u32 rate = low ? 11025 : 22050, period = (E * 5 + rate / 2) / rate, piece = low ? FR / 2 : FR; char l[48], *o;
-    u32 skip = bt->songsize ? *(u32 *)bt->song + 4 : 0; int whole = bt->songsize > 400000; const u8 *data = bt->song + skip; u32 size = !bt->songsize ? 0 : whole ? bt->songsize - skip : 11000;       /* little memory: only how it begins */ int playing = 0;
+    u32 skip = bt->songsize ? *(u32 *)bt->song + 4 : 0; u32 frames_ = 0; int whole = bt->songsize > 400000; const u8 *data = bt->song + skip; u32 size = !bt->songsize ? 0 : whole ? bt->songsize - skip : 11000;       /* little memory: only how it begins */ int playing = 0;
     if (!size) return; section(low ? "MP3 IN MONO AT 11 kHz" : "MP3, 128 kbit/s STEREO"); centre(29, "DECODING"); screen(0, 0, 0, 0, 0); go();
     for (;;) {
         if (playing) for (;;) { rd = (now() - start) * 5 / period; if (rd >= wr) { if (!late) late = 1; break; } if (wr - rd <= RING - piece) break; idle(); }
         u = now(); k = (low ? cpu->mp3mono : cpu->mp3)(data, size, first, pl, pr, &smp); first = 0;
         if (smp) { x = wr % RING; for (i = 0; i < piece / 4; i++) { ((u32 *)(b + x))[i] = ((u32 *)pl)[i]; if (!low) ((u32 *)(b + RING + x))[i] = ((u32 *)pr)[i]; } wr += piece; }
-        busy += now() - u;
+        busy += now() - u; frames_++;
         if (!k) { if (playing && whole) break; first = 1; }         /* the end */
         if (!playing && (wr >= RING - piece || busy > SECS(8))) {
             if (busy * 5 / period >= wr) break;                      /* this one cannot do it */
@@ -303,6 +320,7 @@ static void playmp3(int low) {      /* 30 seconds of a song, played while it is 
         }
         if (playing && rd / rate != sec) { sec = rd / rate; o = put(l, "Playing "); o = num(o, sec, 0); o = put(o, " s   processor busy "); o = num(o, busy / (wr / 100 * period / 5 / 10), 1); put(o, " %"); clearline(29); centre(29, l); if (sec >= (low ? 10 : 30)) break; }
     }
+    u = now(); for (i = 0; i < 63; i++) now(); busy -= frames_ * (now() - u) >> 6;       /* the looks at the clock themselves, one for each frame */
     { u32 live = wr / 10 * period / 5 * 10; result(low ? "Mono MP3, 11 kHz" : "MP3 decoding", live / (busy / 1000 ? busy / 1000 : 1), 3, "x live"); if (playing) { result(low ? "Mono MP3 busy" : "MP3 busy, 30 s live", busy / (live / 1000), 1, late ? "% (gaps)" : "%"); } else { centre(30, "too slow here to play it live"); hold(hz * 2); } }
     hush(); done();
 }

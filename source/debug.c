@@ -12,6 +12,7 @@ static void doing(const char *s) { clearline(29); clearline(30); centre(29, s); 
 static int dstop(void) { return !(W16(0x16) & 0x400) || (ikeys | khit) & I_BACK; }
 static u32 armnow(void) { u32 v; __asm__ volatile(".word 0x4e7a,0x00e1\n\tmove.l %%d0,%0" : "=d"(v) : : "d0", "cc"); return v; }     /* the counter of the ARM processor, which Emu68 shows as a control register: no bus in the way */
 static u32 perarm(u32 n, u32 t) { u32 e = E, v; E = arm; v = per(n, t, 1); E = e; return v; }
+/* quiet, 1: as Disable() of exec does it, with the switch in the custom chips; 2: the processor refuses them, and they stay waiting */
 static u16 calm(void) { u16 sr; __asm__ volatile("move.w %%sr,%0\n\tor.w #0x700,%%sr" : "=d"(sr) : : "cc", "memory"); return sr; }
 static void uncalm(u16 sr) { __asm__ volatile("move.w %0,%%sr" : : "d"(sr) : "cc", "memory"); }
 /* three seconds of Dhrystones 2.1, so many rounds between two looks at the clock; quiet: nothing interrupts them */
@@ -19,20 +20,20 @@ static u32 rounds(u32 some, int quiet) {
     char l[100], *o; u32 t, a = 0, n = 0, looks = 0, r, in = 0; u16 sr;
     o = num(l, some, 0); put(o, " ROUNDS AT A TIME"); doing(l); dhry21_init(); dhry21(some > 5000 ? 5000 : some);       /* an emulator that translates has seen it by now */
     if (arm) a = armnow(); t = now();
-    if (quiet) { u32 u; do { sr = calm(); u = now(); dhry21(some); in += now() - u; uncalm(sr); n += some; looks++; } while (now() - t < SECS(3)); t = in; }     /* only what lies inside counts, as in xSysInfo */
+    if (quiet) { u32 u, b = 0; do { if (quiet == 1) W16(0x9a) = 0x4000; else sr = calm(); if (arm) a = armnow(); u = now(); dhry21(some); in += now() - u; if (arm) b += armnow() - a; if (quiet == 1) W16(0x9a) = 0xc000; else uncalm(sr); n += some; looks++; } while (now() - t < SECS(3)); t = in; a = b; }     /* only what lies inside counts, as in xSysInfo */
     else { do { dhry21(some); n += some; looks++; } while (now() - t < SECS(3)); t = now() - t; }
-    if (arm) a = armnow() - a; r = per(n, t, 1);
-    o = num(l, some, 0); o = put(o, quiet ? " a time, no interrupts" : " a time"); o = dcol(l, o, 34); o = num(o, r, 0); o = put(o, " a second"); o = dcol(l, o, 54); o = num(o, looks, 0); o = put(o, " batches"); dtext(l);
-    if (arm && !quiet) { o = put(l, "   by the clock of the ARM"); o = dcol(l, o, 34); o = num(o, perarm(n, a), 0); put(o, " a second"); dtext(l); }
+    if (arm && !quiet) a = armnow() - a; r = per(n, t, 1);
+    o = num(l, some, 0); o = put(o, quiet == 1 ? " a time, Disable()" : quiet ? " a time, SR at level 7" : " a time"); o = dcol(l, o, 34); o = num(o, r, 0); o = put(o, " a second"); o = dcol(l, o, 54); o = num(o, looks, 0); o = put(o, " batches"); dtext(l);
+    if (arm) { o = put(l, "   by the clock of the ARM"); o = dcol(l, o, 34); o = num(o, perarm(n, a), 0); put(o, " a second"); dtext(l); }
     return r;
 }
 static void ddhry(void) {
-    static const u32 some[5] = { 10, 50, 500, 5000, 50000 }; u32 r = 0, few = 0; int i; char l[60]; dhead(); dtext("DHRYSTONES 2.1: THREE SECONDS, IN BATCHES"); dtext("RetroBench32 looks at the clock after every batch:"); dtext(is020 ? "50 rounds on this processor. xSysInfo: about 75 ms." : "10 rounds on this processor. xSysInfo: about 75 ms."); dtext("");
+    static const u32 some[5] = { 10, 50, 500, 5000, 50000 }; u32 r = 0, few = 0; int i; char l[60]; dhead(); dtext("DHRYSTONES 2.1: THREE SECONDS, IN BATCHES"); dtext("Until 1.22 the disk took 50 rounds at a time (68000: 10)."); { u32 t, m; dhry21_init(); m = timed(dhry21, SECS(3), &t); r = per(m, t, 1); dval("The disk now, 50 ms and more", r, 0, "a second"); r = 0; }
     for (i = is020; i < 5 && !dstop(); i++) {
         if (r && some[i] / r >= 10) { put(num(l, some[i], 0), " a time: left out, too slow for it"); dtext(l); continue; }
         r = rounds(some[i], 0); if (!few) few = r; }
-    if (dstop() || !r) return; { u32 n = r * 3 / 40; if (r > 0x50000000) n = r / 14; if (!n) n = 1; dtext(""); dtext("The way of xSysInfo, batches of about 75 ms:"); r = rounds(n, 0); if (dstop()) return; r = rounds(n, 1); }
-    dtext(""); { u32 a = few, b = r; while (b > 4000000) a >>= 1, b >>= 1; if (b) dval("The disk's own way shows", a * 1000 / b, 1, "% of the last figure"); }
+    if (dstop() || !r) return; { u32 n = r * 3 / 40; if (r > 0x50000000) n = r / 14; if (!n) n = 1; dtext(""); dtext("As xSysInfo, 75 ms. It uses Disable():"); r = rounds(n, 0); if (dstop()) return; rounds(n, 2); if (dstop()) return; r = rounds(n, 1); }
+    dtext(""); { u32 a = few, b = r; while (b > 4000000) a >>= 1, b >>= 1; if (b) dval("The old way shows", a * 1000 / b, 1, "% of the last figure"); }
 }
 /* what does a look at the clock cost, and does the clock go right? */
 static u32 rawnow(void) { u8 a, b, c, d; do { a = CIAA(7); b = CIAA(6); c = CIAA(5); d = CIAA(4); } while (a != CIAA(7) || b != CIAA(6) || c != CIAA(5)); return ~((u32)a << 24 | (u32)b << 16 | (u32)c << 8 | d); }
@@ -47,21 +48,21 @@ static void dclock(void) {
     if (arm) { dval("The ARM's counter runs at", arm, 0, "Hz"); u = armnow(); t = now(); while (now() - t < SECS(2)) ; t = now() - t; u = armnow() - u; dval(hz == 50 ? "This clock (PAL: 709379)" : "This clock (NTSC: 715909)", perarm(t, u), 0, "Hz, by the ARM"); }
     else dtext("No second clock to compare with: only Emu68 has one");
 }
-/* the memory figures the way the tests take them, and with a look at the clock only every 50 ms */
-static void bhot(u32 n) { while (n > 256) hotread(bt->fast, 32768), n -= 256; hotread(bt->fast, 128 * n); }
-static u8 *readat; static void bread(u32 n) { while (n--) { chipread(readat, 16384); chipread(readat, 16384); } }
-static void bfill(u32 n) { while (n--) fill(bt->fast, 65536); }
-static void dtwo(const char *n, u32 a, void (*f)(u32), u32 kb) { char l[100], *o; u32 t, m; if (dstop()) return; m = batch(f, &t); m = per(m, t, kb); o = dcol(l, put(l, n), 22); o = num(o, a, 0); o = dcol(l, o, 38); o = num(o, m, 0); o = dcol(l, o, 54); while (m > 4000000) a >>= 1, m >>= 1; if (m) { o = num(o, a * 1000 / m, 1); put(o, " %"); } dtext(l); }
+/* the memory figures as they were until 1.22, with a look at the clock after every piece, and as they are now */
+static u32 often(void (*f)(u32), u8 *p, u32 kb) { u32 t, n = 0; if (dstop()) return 0; mem_ = p; memat = 0; t = now(); do f(1), n++; while (now() - t < SECS(1)); return per(n, now() - t, kb); }
+static void mread1(u32 n) { while (n--) chipread(mem_, 4096); }
+static void dtwo(const char *n, u32 a, void (*f)(u32), u32 kb) { char l[100], *o; u32 t, m; if (dstop()) return; m = timed(f, SECS(2), &t); m = per(m, t, kb); o = dcol(l, put(l, n), 22); o = num(o, a, 0); o = dcol(l, o, 38); o = num(o, m, 0); o = dcol(l, o, 54); while (m > 4000000) a >>= 1, m >>= 1; if (m) { o = num(o, a * 1000 / m, 1); put(o, " %"); } dtext(l); }
 static void dmem(void) {
-    u32 t, n; dhead(); dtext("MEMORY, KB/s: AS THE DISK DOES IT, AND WITH FEW LOOKS AT THE CLOCK"); dtext("                      disk            few looks       disk shows"); doing("MEMORY");
-    readat = work; t = now(); n = 0; do { chipread(work, 4096); n += 16; } while (now() - t < SECS(1)); dtwo("Chip read", per(n, now() - t, 1), bread, 128);
-    if (bt->fast && bt->fastsize >= 65536) { readat = bt->fast; dtwo("Fast read", fastread(bt->fast, 16384, 1, 1), bread, 128); if (dstop()) return; t = now(); n = 0; do { fill(bt->fast, 65536); n += 64; } while (now() - t < SECS(1)); dtwo("Fast write", per(n, now() - t, 1), bfill, 64); if (is020 && !dstop()) dtwo("Data cache read", cacheread(1, 1), bhot, 64); }
-    readat = (u8 *)0xf80000; if (!dstop()) dtwo("Kickstart ROM read", fastread(readat, 16384, 1, 1), bread, 128);
+    dhead(); dtext("MEMORY, KB/s: MANY LOOKS AT THE CLOCK (UNTIL 1.22), AND FEW (NOW)"); dtext("                      until 1.22      now             it showed"); doing("MEMORY");
+    dtwo("Chip read", often(mread1, work, 16), mread1, 16);
+    if (bt->fast && bt->fastsize >= 65536) { static const struct { const char *n; void (*f)(u32); u32 kb; } M[] = { { "Fast read", mread, 128 }, { "Fast write", mfill, 64 }, { "Copy fast-fast", mcopy, 16 }, { "Data cache read", mhot, 64 }, { "Fast 4 MB read", mread4, 64 }, { "Fast 4 MB write", mfill4, 64 } }; int i;
+        for (i = 0; i < 4 + 2 * (bt->fastsize >= 4194304); i++) if (i != 3 || is020) dtwo(M[i].n, often(M[i].f, bt->fast, M[i].kb), M[i].f, M[i].kb); }
+    dtwo("Kickstart ROM read", often(mread, (u8 *)0xf80000, 128), mread, 128); { u32 k; if (dstop()) return; munpack(1); k = memat >> 4; dtwo("Unpack", often(munpack, 0, k), munpack, k); }
 }
 /* the same thing eight times: a steady machine gives the same figure */
 static void dsteady(void) {
     static const char *const nm[3] = { "Clock", "Dhrystones (SysInfo)", "Chip read" }, *const un[3] = { "MHz", "a second", "KB/s" }; static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; int k, i; char l[100], *o; dtext(""); dtext("THE SAME EIGHT TIMES: LOWEST, HIGHEST"); doing("IS IT STEADY?");
-    for (k = 0; k < 3; k++) { u32 lo = ~0u, hi = 0; for (i = 0; i < 8 && !dstop(); i++) { u32 t = now(), n = 0, v, some = is020 ? 400 : 100; do { if (k == 0) adds(some), n += some; else if (k == 1) dhry(is020 ? 100 : 10), n += is020 ? 100 : 10; else chipread(work, 4096), n += 16; } while (now() - t < E / 2); t = now() - t; v = k ? per(n, t, 1) : per(n, t, cyc[cpukind]) / 10000; if (v < lo) lo = v; if (v > hi) hi = v; }
+    for (k = 0; k < 3; k++) { u32 lo = ~0u, hi = 0; for (i = 0; i < 8 && !dstop(); i++) { u32 t = now(), n = 0, v, some = cpukind > 3 ? 8000 : is020 ? 400 : 100; do { if (k == 0) adds(some), n += some; else if (k == 1) dhry(some / 4), n += some / 4; else chipread(work, 4096), n += 16; } while (now() - t < E / 2); t = now() - t; v = k ? per(n, t, 1) : per(n, t, cyc[cpukind]) / 10000; if (v < lo) lo = v; if (v > hi) hi = v; }
         if (!hi) return; o = dcol(l, put(l, nm[k]), 22); o = num(o, lo, k ? 0 : 2); o = dcol(l, o, 38); o = num(o, hi, k ? 0 : 2); o = put(o, " "); put(o, un[k]); dtext(l); }
 }
 static void dmachine(void) {
