@@ -16,18 +16,16 @@ _start:	bra.w	3f
 	move.l	#none,0x7c.w
 	lea	0x8.w,%a1			| a fault: say where, and stop
 	moveq	#9,%d0
-2:	move.l	#fault,(%a1)+
+	move.l	#faults,%d1
+2:	move.l	%d1,(%a1)+
+	addq.l	#4,%d1
 	dbra	%d0,2b
 	move.l	#none,0x60.w			| (an interrupt that has gone again)
 	lea	0x80.w,%a1			| the rest of them, with those of the FPU in the 68040 and 68060
 	moveq	#31,%d0
-5:	move.l	#fault,(%a1)+
+5:	move.l	%d1,(%a1)+
 	dbra	%d0,5b
-	btst	#1,19(%a5)			| the 68000 puts more on the stack for the first two
-	bne.s	4f
-	move.l	#fault68k,0x8.w
-	move.l	#fault68k,0xc.w
-4:	move.l	%a5,-(%sp)
+	move.l	%a5,-(%sp)
 	jsr	main
 1:	bra.s	1b
 irq3:	movem.l	%d0-%d1/%a0-%a1,-(%sp)
@@ -174,10 +172,15 @@ emu68:	move.l	0x10.w,%a1
 	.globl	pcr
 pcr:	.word	0x4e7a,0x0808			| 68060: which one it is
 	rts
-fault68k: addq.l	#8,%sp
-fault:	move.w	#0x7fff,0xdff09a
-	move.l	2(%sp),%d0
-	sub.l	#_start,%d0
+faults:	.rept	11				| the kinds of fault, 2 to 11 and all others: where it comes from tells which
+	bsr.w	fault
+	.endr
+fault:	movem.l	%d0-%d7/%a0-%a7,faultregs
+	move.w	#0x7fff,0xdff09a
+	move.l	(%sp)+,%d0
+	sub.l	#faults-4,%d0
+	lsr.l	#2,%d0				| (its number)
+	move.l	%sp,-(%sp)
 	move.l	%d0,-(%sp)
 	jsr	crash
 idle:	stop	#0x2000
@@ -205,6 +208,8 @@ bcopy32: move.l	4(%sp),%a0
 	rts
 	.bss
 	.balign	4
+	.globl	faultregs
+faultregs: .space	64
 sysstate: .space	296
 ourstate: .space	296
 ourstack: .space	4

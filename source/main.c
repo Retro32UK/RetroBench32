@@ -25,7 +25,7 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TH 128
 #define COPSIZE 2048
 #define RELEASE "1.23"      /* what is being worked on */
-#define BUILD "002"         /* the debug versions on the way there: one more for each that is given to anybody */
+#define BUILD "003"         /* the debug versions on the way there: one more for each that is given to anybody */
 #ifdef DEBUGDISK
 #define VERSION RELEASE "." BUILD
 #define KIND " DEBUG"
@@ -67,6 +67,7 @@ static void sputs(const char *s) { while (*s) sputc(*s++); }
 static char *num(char *o, u32 v, int dec) {     /* dec: how many of the digits are behind the point */
     char t[12]; int n = 0; do { t[n++] = '0' + v % 10; v /= 10; } while (v || n <= dec); while (n--) { *o++ = t[n]; if (n == dec && dec) *o++ = '.'; } *o = 0; return o;
 }
+static void hex(char *o, u32 v);
 static char *put(char *o, const char *s) { while (*s) *o++ = *s++; *o = 0; return o; }
 /* the two strips, 640 wide: one large line in each, and a small one below */
 static void small(int x, int line, const char *t) { for (; *t; t++, x++) { int i; for (i = 0; i < 8; i++) text[(line + i) * TW + x] = FONT[(u8)*t - 32][i]; } }
@@ -165,7 +166,21 @@ static void result(const char *name, u32 value, int dec, const char *unit) {
 static void section(const char *name) { char l[48], *o; screen(0, 0, 0, 0, 0); clearline(0); clearline(29); clearline(30); o = num(l, count + 1, 0); o = put(o, "  "); put(o, name); large(3, 4, l); small(65, 8, "RetroBench32"); title = name; }
 static void go(void) { sputs("#S "); sputs(title); sputs("\r\n"); }       /* the host can time what lies between #S and #E */
 static void hold(int n) { u32 f = frames; while (frames - f < (u32)n && (CIAA(0) & 0x40)) idle(); }
-static void done(void) { sputs("#E\r\n"); sect++; count++; hold(hz * 3 / 2); }        /* time to read it */
+#ifdef DEBUGDISK
+/* has anything written over the program, or does the memory it is in forget? A sum for every KB, taken at the start. 0: no, else 1 + where */
+static u32 codesum[512];
+static u32 codechanged(void) {
+    extern u8 _start[], _codeend[]; static int known_; u32 *p = (u32 *)_start, bad = 0; int n = (_codeend - _start) >> 10, i, k; if (n > 512) n = 512;
+    for (i = 0; i < n; i++) { u32 s = 0; for (k = 0; k < 256; k++) s = (s << 1 | s >> 31) + *p++; if (!known_) codesum[i] = s; else if (s != codesum[i] && !bad) bad = (i << 10) + 1; } known_ = 1; return bad;
+}
+#endif
+static void done(void) {
+    sputs("#E\r\n"); sect++; count++;
+#ifdef DEBUGDISK
+    { u32 c = codechanged(); char l[60]; if (c) { hex(put(l, "PROGRAM CHANGED AT "), c - 1); clearline(29); centre(29, l); sputs("#X "); sputs(l); sputs("\r\n"); hold(hz * 10); } }
+#endif
+    hold(hz * 3 / 2);
+}        /* time to read it */
 #define SECS(n) (E * (n))
 
 /* ===== the tests ===== */
@@ -503,7 +518,19 @@ void ciaget(void) { CIAA(13) = 0x7f; CIAB(13) = 0x7f; } void ciaput(void) { }
 void retake(void) { W16(0x9e) = 0x00ff; W16(0x32) = 368; ciaget(); timer(); W16(0x9c) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; }      /* the machine is ours again: glue.s, borrow */
 static int starting = 1;      /* the loader's progress screen is still there */
 static void step(int p, const char *t) { barpercent(chip + BARPLANE, p); bartext(chip + BARPLANE, BARLINE1, 1, t); }
-void crash(u32 pc) { int i; sputs("#CRASH at "); for (i = 28; i >= 0; i -= 4) sputc("0123456789abcdef"[pc >> i & 15]); sputs("\r\n"); if (starting) { char l[40], *o = barput(l, "FAULT AT "); hex(o, pc); bartext(chip + BARPLANE, BARLINE2, 1, l); for (;;) ; } for (;;) W16(0x180) = 0xf00; }
+/* a fault of the processor: which, and where (counted from the start of the program). The 68000 puts more on the stack for the first two kinds */
+void crash(u32 kind, u16 *f) {
+    extern u8 _start[]; u32 pc, i; u16 *g = f; if (kind < 4 && !cpukind) f += 4; pc = *(u32 *)(f + 1) - (u32)_start; (void)g; (void)i;
+    { char l[40], *o; hex(put(l, "#CRASH at "), pc); sputs(l); sputs("\r\n"); if (starting) { o = barput(l, "FAULT AT "); hex(o, pc); bartext(chip + BARPLANE, BARLINE2, 1, l); for (;;) ; } }
+#ifdef DEBUGDISK
+    { extern u32 faultregs[16]; char l[100], *o; u32 c = codechanged(); for (i = 24 * TW; i < 56 * TW; i++) text[i] = 0;
+      o = put(l, "FAULT "); o = num(o, kind, 0); o = put(o, " AT "); hex(o, pc); o = put(o + 9, " PROGRAM "); hex(o, (u32)_start); o = put(o + 9, " SR "); hex(o, f[0]); o = put(o + 9, " ");
+      if (f != g) { o = put(o, "ADDRESS "); hex(o, *(u32 *)(g + 1)); o = put(o + 9, " "); hex(o, (u32)g[0] << 16 | g[3]); } else for (i = 3; i < 7; i += 2) { hex(o, *(u32 *)(f + i)); o = put(o + 9, " "); } small(2, 24, l); sputs(l); sputs("\r\n");
+      for (kind = 0; kind < 2; kind++) { o = put(l, kind ? "A " : "D "); for (i = 0; i < 8; i++) { hex(o, faultregs[kind * 8 + i]); o += 9; } small(0, 32 + kind * 8, l); sputs(l); sputs("\r\n"); }
+      o = put(l, c ? "THE PROGRAM IN MEMORY HAS CHANGED, AT " : "The program in memory is as it was loaded. RetroBench32 " VERSION); if (c) { hex(o, c - 1); o = put(o + 9, " (1 KB)"); } small(0, 48, l); sputs(l); sputs("\r\n"); }
+#endif
+    for (;;) W16(0x180) = 0xf00;
+}
 int main(struct boot *b) {
     u32 v; char l[60]; bt = b; chip = b->chip; text = chip; work = chip + WORK; extra = chip + EXTRA; as = (const struct asset *)b->assets;
     cop = (u16 *)(chip + 0x2800);
@@ -512,6 +539,9 @@ int main(struct boot *b) {
     is020 = b->attn >> 1 & 1; cpukind = b->attn & 0x80 ? 5 : b->attn & 8 ? 4 : b->attn & 4 ? 3 : b->attn & 2 ? 2 : b->attn & 1; cpu = is020 ? &cpu_20 : &cpu_00; fpu = is020 && (b->attn & 0x70);
     { u32 *d = (u32 *)text; for (v = 0; v < TW * TH / 4; v++) d[v] = 0; } step(98, "TIMING THE PROCESSOR"); timer(); W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; __asm__ volatile("move.w #0x2000,%sr");
 #ifdef PARTDEMO
+#ifdef DEBUGDISK
+    codechanged();
+#endif
     starting = 0; datacache(); if (cpukind == 3) look();        /* is it fast enough to mix the music? */
     for (v = 1;; v = 0) if (options(v)) demo();
 #endif
