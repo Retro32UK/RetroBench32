@@ -59,6 +59,7 @@ static char *savedetails(char *o) {
     o = saveheading(o, "\nAutoConfig cards\n", known.boards);
     for (i = 0; i < known.boards; i++) {
         const struct board *b = &known.board[i]; line = o;
+        __asm__("" : "+a"(b));       /* else the compiler takes the odd address of the type for its base, and build.py cannot tell that from a fault of the 68000 */
         o = put(o, (b->type & 0xc0) == 0x80 ? "Z3  " : "Z2  "); hex(o, b->addr); o += 9;
         o = amount(put(o, "  "), b->size >> 10); o = boardid(col(o, line, 26), b);
         o = boardname(put(o, "  "), b, 41); *o++ = '\n';
@@ -133,7 +134,7 @@ static void saveresults(void) {
         txt(24, 243, "CLICK, FIRE, RETURN: SAVE", INK); right(616, 243, "RIGHT BUTTON, ESC: MENU", INK); pagelist(1); released();
         for (;;) { u32 f = frames; while (frames == f) ; e = input(); if (e & (I_GO | I_BACK)) break; } if (e & I_BACK) break;
         savetext(); txt(24, 146, "SAVING. PLEASE WAIT, and do not take the disk out.", GOLD); box(16, 243, 608, 8, 0);
-        saving.buffer = chip + 0x34000; hush(); bw(); sync(); was = STEPS && overclocked ? tfnow() : 0; if (was) tfset(0); borrow(); if (was) tfset(was); sputs("#W "); put(put(put(l, say_[saving.result]), saving.result ? "" : ": "), saving.result ? "" : saving.name); sputs(l); sputs("\r\n");
+        saving.buffer = chip + 0x34000; hush(); bw(); sync(); was = STEPS && overclocked ? tfnow() : 0; if (was) tfset(0); LOWTRAP(0); borrow(); LOWTRAP(1); if (was) tfset(was); sputs("#W "); put(put(put(l, say_[saving.result]), saving.result ? "" : ": "), saving.result ? "" : saving.name); sputs(l); sputs("\r\n");
         box(16, 146, 600, 8, PANEL); big2(32, 150, say_[saving.result], saving.result ? HOT : GOLD, 2);
         if (!saving.result) { put(put(l, "The file is called "), saving.name); txt(32, 174, l, INK); if (!hosted) txt(32, 186, "You can take the disk out now.", SOFT); }
         else if (saving.result == S_FORMAT) txt(32, 174, "It has to be an 880 KB disk formatted by Workbench, without DirCache.", INK); else if (saving.result == S_FAILED) txt(32, 174, "What is on the disk has not been changed, as far as can be told.", INK); else txt(32, 174, "Nothing was written.", INK);

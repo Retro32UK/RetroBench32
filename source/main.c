@@ -24,8 +24,14 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TW 80
 #define TH 128
 #define COPSIZE 2048
+#ifdef DEBUGDISK
+#define LOWTRAP(on) lowtrap(on)
+static void lowtrap(int on);
+#else
+#define LOWTRAP(on)
+#endif
 #define RELEASE "1.23"      /* what is being worked on */
-#define BUILD "003"         /* the debug versions on the way there: one more for each that is given to anybody */
+#define BUILD "004"         /* the debug versions on the way there: one more for each that is given to anybody */
 #ifdef DEBUGDISK
 #define VERSION RELEASE "." BUILD
 #define KIND " DEBUG"
@@ -167,6 +173,7 @@ static void section(const char *name) { char l[48], *o; screen(0, 0, 0, 0, 0); c
 static void go(void) { sputs("#S "); sputs(title); sputs("\r\n"); }       /* the host can time what lies between #S and #E */
 static void hold(int n) { u32 f = frames; while (frames - f < (u32)n && (CIAA(0) & 0x40)) idle(); }
 #ifdef DEBUGDISK
+static char *straytext(char *o);
 /* has anything written over the program, or does the memory it is in forget? A sum for every KB, taken at the start. 0: no, else 1 + where */
 static u32 codesum[512];
 static u32 codechanged(void) {
@@ -178,6 +185,7 @@ static void done(void) {
     sputs("#E\r\n"); sect++; count++;
 #ifdef DEBUGDISK
     { u32 c = codechanged(); char l[60]; if (c) { hex(put(l, "PROGRAM CHANGED AT "), c - 1); clearline(29); centre(29, l); sputs("#X "); sputs(l); sputs("\r\n"); hold(hz * 10); } }
+    { static u32 told; extern u32 strays; if (strays != told) { char l[90]; told = strays; straytext(l); clearline(29); clearline(30); centre(29, l); sputs("#X "); sputs(l); sputs("\r\n"); hold(hz * 4); } }
 #endif
     hold(hz * 3 / 2);
 }        /* time to read it */
@@ -518,6 +526,18 @@ void ciaget(void) { CIAA(13) = 0x7f; CIAB(13) = 0x7f; } void ciaput(void) { }
 void retake(void) { W16(0x9e) = 0x00ff; W16(0x32) = 368; ciaget(); timer(); W16(0x9c) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; }      /* the machine is ours again: glue.s, borrow */
 static int starting = 1;      /* the loader's progress screen is still there */
 static void step(int p, const char *t) { barpercent(chip + BARPLANE, p); bartext(chip + BARPLANE, BARLINE1, 1, t); }
+#ifdef DEBUGDISK
+/* A real A500+ stopped because its interrupt for the picture went to address 0 and not to irq3. Address 0 leads here now, both when the processor starts to run there and
+   when it takes what is there for the vector (24 bits: $60000100 is a bra.w to $102, and as an address it is $100). It is counted, and whether our vector in $6c was still right:
+   if it was, the processor did not get it as it is in memory; if not, something has written over it. Then the interrupt goes where it should. 68000 only */
+extern u32 strays, straybad, straywas, strayat; extern void stray(void);
+__asm__(".text\n.globl stray\nstray: movem.l %d0-%d1,-(%sp)\n move %sr,%d0\n and.w #0x700,%d0\n cmp.w #0x300,%d0\n bne.s 3f\n addq.l #1,strays\n move.l 10(%sp),strayat\n move.l 0x6c.w,%d0\n cmp.l irqwas,%d0\n beq.s 1f\n"
+        " addq.l #1,straybad\n move.l %d0,straywas\n move.l irqwas,0x6c.w\n1: movem.l (%sp)+,%d0-%d1\n move.l irqwas,-(%sp)\n rts\n3: movem.l (%sp)+,%d0-%d1\n illegal\n"
+        ".bss\n.balign 4\n.globl strays,straybad,straywas,strayat,irqwas\nstrays: .space 4\nstraybad: .space 4\nstraywas: .space 4\nstrayat: .space 4\nirqwas: .space 4\n.text\n");
+static void lowtrap(int on) { extern u32 irqwas; volatile u32 *z = (volatile u32 *)0x100; static u32 had[3]; int i; if (cpukind) return; __asm__("" : "=a"(z) : "0"(z));
+    if (on) { for (i = 0; i < 3; i++) had[i] = z[i]; irqwas = z[-37]; z[0] = 0x4e714e71; z[1] = 0x4ef90000 | (u32)stray >> 16; ((volatile u16 *)z)[4] = (u32)stray; z[-64] = 0x60000100; } else { z[-64] = 0; for (i = 0; i < 3; i++) z[i] = had[i]; } }
+static char *straytext(char *o) { extern u8 _start[]; o = put(o, "INTERRUPTS THAT WENT ASTRAY: "); o = num(o, strays, 0); if (strays) { if (straybad) { o = put(o, "  VECTOR WAS "); hex(o, straywas); o += 9; } else o = put(o, "  VECTOR RIGHT"); o = put(o, " AT "); hex(o, strayat - (u32)_start); o += 9; } return o; }
+#endif
 /* a fault of the processor: which, and where (counted from the start of the program). The 68000 puts more on the stack for the first two kinds */
 void crash(u32 kind, u16 *f) {
     extern u8 _start[]; u32 pc, i; u16 *g = f; if (kind < 4 && !cpukind) f += 4; pc = *(u32 *)(f + 1) - (u32)_start; (void)g; (void)i;
@@ -527,7 +547,7 @@ void crash(u32 kind, u16 *f) {
       o = put(l, "FAULT "); o = num(o, kind, 0); o = put(o, " AT "); hex(o, pc); o = put(o + 9, " PROGRAM "); hex(o, (u32)_start); o = put(o + 9, " SR "); hex(o, f[0]); o = put(o + 9, " ");
       if (f != g) { o = put(o, "ADDRESS "); hex(o, *(u32 *)(g + 1)); o = put(o + 9, " "); hex(o, (u32)g[0] << 16 | g[3]); } else for (i = 3; i < 7; i += 2) { hex(o, *(u32 *)(f + i)); o = put(o + 9, " "); } small(2, 24, l); sputs(l); sputs("\r\n");
       for (kind = 0; kind < 2; kind++) { o = put(l, kind ? "A " : "D "); for (i = 0; i < 8; i++) { hex(o, faultregs[kind * 8 + i]); o += 9; } small(0, 32 + kind * 8, l); sputs(l); sputs("\r\n"); }
-      o = put(l, c ? "THE PROGRAM IN MEMORY HAS CHANGED, AT " : "The program in memory is as it was loaded. RetroBench32 " VERSION); if (c) { hex(o, c - 1); o = put(o + 9, " (1 KB)"); } small(0, 48, l); sputs(l); sputs("\r\n"); }
+      o = put(l, c ? "THE PROGRAM IN MEMORY HAS CHANGED, AT " : "The program in memory is as it was loaded. RetroBench32 " VERSION); if (c) { hex(o, c - 1); o = put(o + 9, " (1 KB)"); } if (!cpukind) { o = put(l + 60, "  $6C: "); hex(o, *(volatile u32 *)({ u32 v = 0x6c; __asm__("" : "+a"(v)); v; })); for (i = 0; i < 60; i++) if (!l[i]) l[i] = ' '; } small(0, 48, l); sputs(l); sputs("\r\n"); }
 #else
     { char l[40]; hex(put(l, "CRASH AT "), pc); clearline(29); clearline(30); centre(29, l); }
 #endif
@@ -541,13 +561,13 @@ int main(struct boot *b) {
     is020 = b->attn >> 1 & 1; cpukind = b->attn & 0x80 ? 5 : b->attn & 8 ? 4 : b->attn & 4 ? 3 : b->attn & 2 ? 2 : b->attn & 1; cpu = is020 ? &cpu_20 : &cpu_00; fpu = is020 && (b->attn & 0x70);
     { u32 *d = (u32 *)text; for (v = 0; v < TW * TH / 4; v++) d[v] = 0; } step(98, "TIMING THE PROCESSOR"); timer(); W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; __asm__ volatile("move.w #0x2000,%sr");
 #ifdef PARTDEMO
-#ifdef DEBUGDISK
-    codechanged();
-#endif
     starting = 0; datacache(); if (cpukind == 3) look();        /* is it fast enough to mix the music? */
     for (v = 1;; v = 0) if (options(v)) demo();
 #endif
 #ifndef PARTDEMO
+#ifdef DEBUGDISK
+    lowtrap(1); codechanged();
+#endif
     sputs("\r\n#M RetroBench32 " VERSION KIND ": "); machine(l); sputs(l); sputs("\r\n"); datacache(); look(); { extern u32 emu68(void); if (cpukind == 4 && !known.on && emu68()) known.on = ON_PISTORM; } step(99, "LISTING WHAT IS IN THIS AMIGA");
     if (b->loadlines) result("Floppy, sequential", (b->loadbytes >> 6) * hz * 10 / 16 / b->loadlines, 1, "KB/s"); if (b->hdspeed) result("Hard disk read", b->hdspeed, 0, "KB/s"); report(); step(100, "READY"); starting = 0;
 #ifndef DEBUGDISK
