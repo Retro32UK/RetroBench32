@@ -12,7 +12,7 @@ if not os.path.exists('b/flame3d.h'): sh('python3 flame3d.py')
 if not os.path.exists('ref.h'): open('ref.h', 'w').write('')
 sh('python3 lofi.py')
 DBG = sys.argv[1:] == ['debug']      # python3 build.py debug: the version that questions the machine (debug.c), instead of the usual ones
-VER = re.search(r'#define VERSION "([^"]*)"', open('main.c').read()).group(1)
+VER = '.'.join(re.search(r'#define %s +"([^"]*)"' % n, open('main.c').read()).group(1) for n in ('RELEASE', 'BUILD')[:1 + DBG])
 import math; open('b/sin.h', 'w').write(','.join(str(round(32767 * math.sin(2 * math.pi * i / 1024))) for i in range(1280)))
 MAD = 'stream frame layer3 layer12 synth bit huffman fixed timer'.split()
 F = '-ffreestanding -fno-builtin -fomit-frame-pointer -O2 -w -I. -DFPM_DEFAULT -DHAVE_LIMITS_H -DNDEBUG -U_FORTIFY_SOURCE -fno-tree-loop-distribute-patterns -mstrict-align -fno-store-merging'

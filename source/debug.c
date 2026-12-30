@@ -83,12 +83,51 @@ static void dshow(int p) {
 }
 static void debug(void) {
     int p = 0, e; dend = dbg; *dend = 0; dpages = dlines = 0; hush(); arm = 0; { extern u32 emu68(void); if (cpukind == 4) arm = emu68(); } if (arm < 1000000) arm = 0;
-    paged = 0; count = 0; section("DEBUG"); screen(0, 0, 0, 0, 0); khit = 0; ddhry(); if (!dstop()) dclock(); if (!dstop()) dmem(); if (!dstop()) dsteady(); if (dstop()) dtext("(stopped)"); dmachine(); sputs("#DONE\r\n");
+    paged = 0; count = 0; section("DEBUG"); screen(0, 0, 0, 0, 0); khit = 0; ddhry(); if (!dstop()) dclock(); if (!dstop()) dmem(); if (!dstop()) dsteady(); if (dstop()) dtext(ikeys & I_BACK ? "(stopped: ESC is down)" : khit & I_BACK ? "(stopped: ESC was pressed)" : "(stopped: right mouse button)"); dmachine(); sputs("#DONE\r\n");
     released(); dshow(0); released(); for (;;) { u32 f = frames; while (frames == f) ; e = input(); if (e & I_BACK) break; if (e & (I_GO | I_LEFT | I_RIGHT)) { p = (p + (e & I_LEFT ? dpages - 1 : 1)) % dpages; dshow(p); } } released();
 }
-/* Karl's own picture, before the menu: until somebody presses something, or for eight seconds */
+/* Karl's own picture, before the menu. It stands still for five seconds, then it falls to pieces: every dot of it (on slow Amigas every little square) belongs to one
+   of up to 256 crowds, and each crowd turns, tumbles, grows and wanders in its own way, always by whole turns: so everything ends up exactly where it was */
 #include "b/title.h"
+struct bit_ { u16 x; u8 y, k; }; struct crowd { s16 a, b, c, d, x, y; };
+#define ONE 4096
+#define QUICK __attribute__((optimize("O2")))
+QUICK static s32 soft(s32 u) { if (u <= 0) return 0; if (u >= ONE) return ONE; { s16 v = u, q = (s32)v * v >> 12; return 3 * (s32)q - ((s32)q * v >> 11); } }        /* 0 to 1, slowly off and slowly in */
+static inline s32 q12(s16 a, s16 b) { return (s32)a * b + 2048 >> 12; }        /* one short multiplication of a 68000 */
+static s32 wave(int a) { return SN(a) + 4 >> 3; }
+QUICK static void crowds(struct crowd *w, int n, s32 t) {         /* t: 0 to ONE */
+    static const u8 mix[4] = { 97, 57, 151, 211 }; int k; for (k = 0; k < n; k++, w++) {
+        int r = k * mix[0] & 255, q = k * mix[1] + 31 & 255, p = k * mix[2] + 77 & 255, v = k * mix[3] + 5 & 255; s32 u = t + (t >> 2) - r * 4, f, e, sx, sy, co, si, big_; if (u < 0) u = 0; if (u > ONE) u = ONE;       /* some leave later than others */
+        f = soft(u); e = q12(soft(u * 5), ONE - soft((u - ONE * 6 / 10) * 5 / 2)); { int a = (f * ((q & 1 ? 1 : -1) * (1 + (q >> 1) % 3))) >> 2; co = wave(a + 256); si = wave(a); }
+        big_ = ONE + q12(e, p * 28 - 2600 + (wave(u + p * 4) >> 2)); sx = q12(big_, wave((f * (v % 3) >> 2) + 256)); sy = q12(big_, wave((f * (v / 3 % 3) >> 2) + 256));        /* tumbling: a side seen narrow is a turn into the depth */
+        w->a = q12(co, sx); w->b = -q12(si, sy); w->c = q12(si, sx); w->d = q12(co, sy); w->x = q12(e, wave(u / 3 + r * 4) * 120 >> 12); w->y = q12(e, wave(u / 2 + q * 4) * 90 >> 12); }
+}
+/* the squares: their bits lie ready in rows, and a table moves them to their place in the word: no shifting */
+static u32 (*const moved)[16] = (u32 (*)[16])(texture + 4096); static u8 *const rows = big + 28000;
+QUICK static void pieces(const struct bit_ *q, int n, int size, const struct crowd *w, u8 *to) {
+    u16 maxx = 320 - size, maxy = 256 - size; const u8 *s = rows; for (; n; n--, q++, s += size * 3) {
+        const struct crowd *g = w + q->k; s16 hx = (q->x & 511) - 160, hy = q->y - 128, x = ((s32)hx * g->a + (s32)hy * g->b + 2048 >> 12) + g->x + 160, y = ((s32)hx * g->c + (s32)hy * g->d + 2048 >> 12) + g->y + 128, c = q->x >> 12; u8 *d;
+        if ((u16)x > maxx || (u16)y > maxy) continue; d = to + (u16)y * (u16)40;
+        if (size == 1) { int m = 128 >> (x & 7); d += x >> 3; if (c & 1) *d |= m; if (c & 2) d[10240] |= m; if (c & 4) d[20480] |= m; continue; }
+        { const u32 *m = moved[x & 15]; const u8 *v = s; d += x >> 4 << 1; for (; c; c >>= 1, v += size, d += 10240) if (c & 1) { if (size == 8) { u32 *e = (u32 *)d; const u8 *z = v; int j; for (j = 8; j; j--, z++, e += 10) if (*z) *e |= m[*z >> 4] | m[*z & 15] >> 4; continue; } *(u32 *)d |= m[v[0]]; *(u32 *)(d + 40) |= m[v[1]]; if (size == 4) { *(u32 *)(d + 80) |= m[v[2]]; *(u32 *)(d + 120) |= m[v[3]]; } } }
+    }
+}
+static int cut(struct bit_ *q, int size, int kinds, const u8 *s) {
+    int x, y, i, r, n = 0, mask = (1 << size) - 1; u8 *v = rows; for (x = 0; x < 16; x++) for (i = 0; i < 16; i++) moved[x][i] = (u32)i << (size == 8 ? 28 : 32 - size) >> x;
+    for (y = 0; y < 256; y += size) for (x = 0; x < 320; x += size) { int c = 0; const u8 *f = s + y * 40 + (x >> 3); if (!(x & 7) && size == 1 && !(f[0] | f[10240] | f[20480])) { x += 7; continue; }
+        for (i = 0; i < 3; i++) for (r = 0; r < size; r++) { int b = f[i * 10240 + r * 40] >> (8 - size - (x & 7)) & mask; if (b) c |= 1 << i; if (size > 1) v[i * size + r] = b; }
+        if (!c) continue; if ((u8 *)(q + n + 1) > (size > 1 ? rows : big + sizeof big) || size > 1 && v + size * 6 > big + sizeof big) return n; q[n].x = x | c << 12; q[n].y = y; q[n++].k = (rand32() >> 4) % kinds; if (size > 1) v += size * 3; }
+    return n;
+}
+static int tpressed(void) { return input() & (I_GO | I_BACK); }
 static void titlepicture(void) {
-    int i; u32 f; for (i = 0; i < 30720 / 4; i++) ((u32 *)work)[i] = 0; cpu->unpack(TITLE, work); depth = 3; showplanes(work, 10240); bare(3, 0x3200, 0); for (i = 0; i < 8; i++) colour(i, TITLEPAL[i]); sputs("#TITLE\r\n");
-    released(); f = frames; while (frames - f < (u32)hz * 8 && !(input() & (I_GO | I_BACK))) { u32 g = frames; while (frames == g) ; } released();
+    u8 *s = work, *to; int i, n, size = is020 ? 1 : 8, kinds, slot = 1, f = 0, stop = 0; u32 at, t; struct bit_ *q = (struct bit_ *)big; struct crowd *w = (struct crowd *)texture;
+    for (i = 0; i < 30720 * 4 / 4; i++) ((u32 *)work)[i] = 0; cpu->unpack(TITLE, s);
+    { const char *c = VERSION; u8 *d = s + 100 * 40 + 19; int p, k = 0; while (TITLEPAL[k] != 0xdd8800) k++; for (; *c; c++, d++) for (i = 0; i < 8; i++) for (p = 0; p < 3; p++) if (k >> p & 1) d[p * 10240 + i * 40] |= FONT[(u8)*c - 32][i]; }        /* the number of the build, in Karl's orange, beside his words: it flies along */
+    depth = 3; showplanes(s, 10240); bare(3, 0x3200, 0); for (i = 0; i < 8; i++) colour(i, TITLEPAL[i]); sputs("#TITLE\r\n"); released(); at = frames;
+    for (;; size *= 2) { kinds = is020 ? size == 4 ? 64 : 256 : 24; n = cut(q, size, kinds, s); t = now(); crowds(w, kinds, 1200); pieces(q, n, size, w, work + 30720); t = now() - t; if (size >= 4 || t < E / 22) break; }        /* as fine as this processor can move them */
+    while (frames - at < (u32)hz * 5 && !stop) { t = frames; while (frames == t) ; stop = tpressed(); }
+    for (at = frames; !stop; ) { u32 g = (frames - at) * (ONE / 8) / (hz * 9 / 8); if (g >= ONE) break; to = work + 30720 * slot; bclear(to, 20, 768); crowds(w, kinds, g); bw(); pieces(q, n, size, w, to); sync(); showplanes(to, 10240); present(); sync(); slot = slot == 3 ? 1 : slot + 1; f++; stop = tpressed(); }
+    { char l[60], *o = put(l, "#TITLE "); o = num(o, n, 0); o = put(o, " of "); o = num(o, size, 0); o = put(o, ", pictures "); num(o, f, 0); sputs(l); sputs("\r\n"); }
+    sync(); showplanes(s, 10240); present(); sync(); for (at = frames; frames - at < (u32)hz * 2 && !stop; ) { t = frames; while (frames == t) ; stop = tpressed(); } released();
 }

@@ -15,9 +15,10 @@ static void savetext(void) {
     for (i = 0; i < nr; i++) { if (R[i].sect / 10 != sect_) { sect_ = R[i].sect / 10; o = put(o, "\n"); } line = o; o = put(o, R[i].name); o = col(o, line, 26); o = num(o, R[i].value, R[i].dec); o = put(o, " "); o = put(o, R[i].unit); o = put(o, "\n"); }
     if (dhrys) o = put(o, "\nThe score goes by the Dhrystones of SysInfo. Dhrystones 2.1 are there to compare with xSysInfo.\n");
     if (known.drives) { o = put(o, "\nHard drives\n"); for (i = 0; i < known.drives; i++) { struct drive *d = &known.drive[i]; if (!d->read) continue; line = o; o = put(o, d->name); o = put(o, " "); o = put(o, d->dev); o = put(o, " "); o = num(o, d->unit, 0); o = col(o, line, 34); o = put(o, "read "); o = num(o, d->read, 0); if (d->write) { o = put(o, ", write "); o = num(o, d->write, 0); } o = put(o, d->fast ? " KB/s, into fast memory\n" : " KB/s, into chip memory\n"); } }
+#ifndef DEBUGDISK
     if (dhrys) { qrfill(); o = put(o, "\nFor the world ranking, open this address:\n"); o = put(o, qrtext); o = put(o, "\n"); } 
-#ifdef DEBUGDISK
-    if (dend != dbg) { o = put(o, "\n===== DEBUG =====\n"); o = put(o, dbg); }
+#else
+    o = put(o, "\nA test build: its results are not for the world ranking.\n"); if (dend != dbg) { o = put(o, "\n===== DEBUG =====\n"); o = put(o, dbg); }
 #endif
     saving.length = o - saving.text;
 }

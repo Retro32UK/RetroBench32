@@ -24,10 +24,13 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TW 80
 #define TH 128
 #define COPSIZE 2048
-#define VERSION "1.22"
+#define RELEASE "1.23"      /* what is being worked on */
+#define BUILD "001"         /* the debug versions on the way there: one more for each that is given to anybody */
 #ifdef DEBUGDISK
+#define VERSION RELEASE "." BUILD
 #define KIND " DEBUG"
 #else
+#define VERSION RELEASE
 #define KIND ""
 #endif
 #define WORK 0x4000

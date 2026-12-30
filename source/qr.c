@@ -45,7 +45,7 @@ static char *upper(char *o, const char *s, int n) { for (; *s && n--; s++) { int
 static void qrfill(void) {
     /* one: a drive with three figures of ten digits takes 49. Room for 40 was too little (found by Dave, Retro32's own Qwen 35b) */
     char tail[QRROOM], *t = tail, *o = qrtext, one[64], *q; int i, k; u32 a = (u32)_image; const char *m = HW[0].is, *full; tail[0] = 0;
-    o = put(o, RANK "1.22+A"); if (m[0] == 'A') m += 6; else m = "AGA"; for (i = 0; m[i] && m[i] != ',' && i < 12; i++) if (m[i] != ' ') o = upper(o, m + i, 1);
+    o = put(o, RANK VERSION "+A"); if (m[0] == 'A') m += 6; else m = "AGA"; for (i = 0; m[i] && m[i] != ',' && i < 12; i++) if (m[i] != ' ') o = upper(o, m + i, 1);
     o = put(o, "+680"); o = num(o, cpukind == 5 ? 60 : cpukind * 10, 0); if (!cpukind) *o++ = '0'; if (fpu) *o++ = 'F'; o = put(o, "+MHZ"); o = num(o, (mhz + 5) / 10, 1); if (overclocked) o = put(o, "+OC"); if (cpukind == 5) { o = put(o, "+REV"); o = num(o, pcr() >> 8 & 255, 0); } *o++ = '+'; o = put(o, aga ? "AGA" : W16(4) & 0x2000 ? "ECS" : "OCS"); o = put(o, hz == 50 ? "+PAL+KS" : "+NTSC+KS"); { int v, r; romversion(&v, &r); o = num(o, v, 0); *o++ = '.'; o = num(o, r, 0); }
     if (known.on) o = put(o, known.on == ON_UAE ? "+EM-UAE" : known.on == ON_COPPERLINE ? "+EM-COPPERLINE" : known.on == ON_OTHER || known.on == ON_PI4000 ? "+EM-OTHER" : "+EM-PISTORM"); if (known.host[0]) { o = put(o, "+HOST-"); o = upper(o, known.host, 30); } if (uncached) o = put(o, "+IC-OFF"); if (unsteady) o = put(o, "+UNSTEADY"); o = put(o, "+CHIP"); o = num(o, memsize(1), 0); o = put(o, "+FAST"); o = num(o, memsize(0), 0); o = put(o, a < 0x200000 ? "+IN-CHIP" : a >= 0xc00000 && a < 0xe00000 ? "+IN-SLOW" : "+IN-FAST"); o = put(o, cached > 0 ? "+DC-ON" : cached < 0 ? "+DC-OFF" : "+DC-NONE");
     /* the results, as many as there is room for: first the 3D score, without which there is no overall score. A fast Amiga has long figures: those of a
@@ -67,9 +67,16 @@ static u32 overall(void) {
 }
 static void photo(void) {
     int n, x, y, X; char l[40], *o; txt(24, 120, "ONE MOMENT", GOLD); pagelist(1); qrfill(); n = qrmake(qrtext); header("");
+#ifdef DEBUGDISK
+    big2(24, 60, "TEST BUILD", GOLD, 3); big2(24, 96, VERSION, INK, 3); txt(24, 136, "Its results do not go into the world ranking,", INK); txt(24, 148, "so there is no code to scan here.", INK); txt(24, 168, "SAVE RESULTS TO DISK keeps everything in a file.", SOFT);
+#else
     box(8, (256 - n * 3) / 2 - 12, n * 6 + 48, n * 3 + 24, INK); for (y = 0; y < n; y++) for (x = 0; x < n; x++) if (qrm[y][x] & 1) { int e = x; while (e < n && qrm[y][e] & 1) e++; box(32 + x * 6, (256 - n * 3) / 2 + y * 3, (e - x) * 6, 3, COOL); x = e; }
+#endif
     X = 488; box(480, 0, 160, 32, 0); for (x = 0; x < 5; x++) { static const u8 col[5] = { HOT, GOLD, INK, EDGE, SOFT }; for (y = 0; y < 16; y++) box(540 + x * 14 + (16 - y), 7 + y, 10, 1, col[x]); }
-    txt(X, 34, "RetroBench32 " VERSION, INK); if (unsteady) txt(X, 42, "CLOCK NOT STEADY", HOT); txt(X, 50, "ALL YOUR RESULTS", GOLD); txt(X, 60, "ARE IN THIS CODE", GOLD); txt(X, 74, "Scan it with your", INK); txt(X, 84, "phone and join the", INK); txt(X, 94, "world ranking:", INK); txt(X, 106, "bench32.", GOLD); txt(X, 115, "     retro32.com", GOLD);
+    txt(X, 34, "RetroBench32 " VERSION, INK); if (unsteady) txt(X, 42, "CLOCK NOT STEADY", HOT); 
+#ifndef DEBUGDISK
+    txt(X, 50, "ALL YOUR RESULTS", GOLD); txt(X, 60, "ARE IN THIS CODE", GOLD); txt(X, 74, "Scan it with your", INK); txt(X, 84, "phone and join the", INK); txt(X, 94, "world ranking:", INK); txt(X, 106, "bench32.", GOLD); txt(X, 115, "     retro32.com", GOLD);
+#endif
     y = 124; o = put(l, cpukind == 5 && !fpu ? "68LC060 " : cpukind == 4 && !fpu ? "68LC040 " : "680"); if (o[-1] != ' ') { o = num(o, cpukind == 5 ? 60 : cpukind * 10, 0); if (!cpukind) *o++ = '0'; *o++ = ' '; } o = num(o, (mhz + 5) / 10, 1); put(o, " MHz"); txt(X, y, l, SOFT);
 #define SHORT(name, v, dec) (y += 11, txt(X, y, name, SOFT), (v) ? (void)num(l, v, dec) : (void)put(l, "-"), right(632, y, l, INK))
     SHORT("SCORE", overall(), 0); txt(X, y, "SCORE", GOLD); SHORT("Dhryst.", dhrys, 0); SHORT("MIPS", mips, 2); SHORT("MFLOPS", mflops, 2); if (!fpu) { box(X + 64, y, 80, 8, 0); right(632, y, "FAILED", HOT); } SHORT("3D score", mark3d, 0); SHORT("Rays/s", raysps, 0); SHORT("Paths/s", pathsps, 0);
