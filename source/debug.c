@@ -93,7 +93,8 @@ struct bit_ { u16 x; u8 y, k; }; struct crowd { s16 a, b, c, d, x, y; };
 #define ONE 4096
 #define QUICK __attribute__((optimize("O2")))
 QUICK static s32 soft(s32 u) { if (u <= 0) return 0; if (u >= ONE) return ONE; { s16 v = u, q = (s32)v * v >> 12; return 3 * (s32)q - ((s32)q * v >> 11); } }        /* 0 to 1, slowly off and slowly in */
-static inline s32 q12(s16 a, s16 b) { return (s32)a * b + 2048 >> 12; }        /* one short multiplication of a 68000 */
+static inline __attribute__((always_inline)) s32 muls(s16 a, s16 b) { s32 r; __asm__("muls.w %2,%0" : "=d"(r) : "0"((s32)a), "d"(b) : "cc"); return r; }        /* the compiler would call a routine for it */
+#define q12(a, b) (muls(a, b) + 2048 >> 12)
 static s32 wave(int a) { return SN(a) + 4 >> 3; }
 QUICK static void crowds(struct crowd *w, int n, s32 t) {         /* t: 0 to ONE */
     static const u8 mix[4] = { 97, 57, 151, 211 }; int k; for (k = 0; k < n; k++, w++) {
@@ -106,14 +107,14 @@ QUICK static void crowds(struct crowd *w, int n, s32 t) {         /* t: 0 to ONE
 static u32 (*const moved)[16] = (u32 (*)[16])(texture + 4096); static u8 *const rows = big + 28000;
 QUICK static void pieces(const struct bit_ *q, int n, int size, const struct crowd *w, u8 *to) {
     u16 maxx = 320 - size, maxy = 256 - size; const u8 *s = rows; for (; n; n--, q++, s += size * 3) {
-        const struct crowd *g = w + q->k; s16 hx = (q->x & 511) - 160, hy = q->y - 128, x = ((s32)hx * g->a + (s32)hy * g->b + 2048 >> 12) + g->x + 160, y = ((s32)hx * g->c + (s32)hy * g->d + 2048 >> 12) + g->y + 128, c = q->x >> 12; u8 *d;
+        const struct crowd *g = w + q->k; s16 hx = (q->x & 511) - 160, hy = q->y - 128, x = (muls(g->a, hx) + muls(g->b, hy) + 2048 >> 12) + g->x + 160, y = (muls(g->c, hx) + muls(g->d, hy) + 2048 >> 12) + g->y + 128, c = q->x >> 12; u8 *d;
         if ((u16)x > maxx || (u16)y > maxy) continue; d = to + (u16)y * (u16)40;
         if (size == 1) { int m = 128 >> (x & 7); d += x >> 3; if (c & 1) *d |= m; if (c & 2) d[10240] |= m; if (c & 4) d[20480] |= m; continue; }
-        { const u32 *m = moved[x & 15]; const u8 *v = s; d += x >> 4 << 1; for (; c; c >>= 1, v += size, d += 10240) if (c & 1) { if (size == 8) { u32 *e = (u32 *)d; const u8 *z = v; int j; for (j = 8; j; j--, z++, e += 10) if (*z) *e |= m[*z >> 4] | m[*z & 15] >> 4; continue; } *(u32 *)d |= m[v[0]]; *(u32 *)(d + 40) |= m[v[1]]; if (size == 4) { *(u32 *)(d + 80) |= m[v[2]]; *(u32 *)(d + 120) |= m[v[3]]; } } }
+        { const u32 *m = moved[x & 15]; const u8 *v = s; d += x >> 4 << 1; for (; c; c >>= 1, v += size, d += 10240) if (c & 1) { if (size == 8) { const u32 *b = (const u32 *)(work + 122880) + (x & 15) * 256; u32 *e = (u32 *)d; const u8 *z = v; u16 j = 7, k; do { k = *z++; k += k; k += k; if (k) *e |= *(const u32 *)((const u8 *)b + (s16)k); e += 10; } while (j--); continue; } *(u32 *)d |= m[v[0]]; *(u32 *)(d + 40) |= m[v[1]]; if (size == 4) { *(u32 *)(d + 80) |= m[v[2]]; *(u32 *)(d + 120) |= m[v[3]]; } } }
     }
 }
 static int cut(struct bit_ *q, int size, int kinds, const u8 *s) {
-    int x, y, i, r, n = 0, mask = (1 << size) - 1; u8 *v = rows; for (x = 0; x < 16; x++) for (i = 0; i < 16; i++) moved[x][i] = (u32)i << (size == 8 ? 28 : 32 - size) >> x;
+    int x, y, i, r, n = 0, mask = (1 << size) - 1; u8 *v = rows; for (x = 0; x < 16; x++) for (i = 0; i < 16; i++) moved[x][i] = (u32)i << (32 - size) >> x; if (size == 8) for (x = 0; x < 16; x++) for (i = 0; i < 256; i++) ((u32 *)(work + 122880))[x << 8 | i] = (u32)i << 24 >> x;        /* whole bytes: 16 KB behind the pictures */
     for (y = 0; y < 256; y += size) for (x = 0; x < 320; x += size) { int c = 0; const u8 *f = s + y * 40 + (x >> 3); if (!(x & 7) && size == 1 && !(f[0] | f[10240] | f[20480])) { x += 7; continue; }
         for (i = 0; i < 3; i++) for (r = 0; r < size; r++) { int b = f[i * 10240 + r * 40] >> (8 - size - (x & 7)) & mask; if (b) c |= 1 << i; if (size > 1) v[i * size + r] = b; }
         if (!c) continue; if ((u8 *)(q + n + 1) > (size > 1 ? rows : big + sizeof big) || size > 1 && v + size * 6 > big + sizeof big) return n; q[n].x = x | c << 12; q[n].y = y; q[n++].k = (rand32() >> 4) % kinds; if (size > 1) v += size * 3; }

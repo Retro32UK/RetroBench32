@@ -91,7 +91,8 @@ tune = open('b/lofi.bin', 'rb').read()      # the instruments of the demo's musi
 song = tune + open('b/song.mp3', 'rb').read() + bytes(16); song += bytes(-len(song) % 512)
 if DBG:         # Karl's picture for this version: 320 x 256 in 8 colours, as an Amiga shows it
     from PIL import Image
-    pic = Image.open('debug.png').convert('RGB'); px = list(pic.getdata()); pal = sorted(set(px)); assert pic.size == (320, 256) and len(pal) == 8 and pal[0] == (0, 0, 0), len(pal)
+    pic = Image.open('debug.png').convert('RGB'); px = list(pic.getdata()); many = sorted(set(px), key=lambda c: (-px.count(c), c)); assert pic.size == (320, 256) and len(many) == 8 and many[0] == (0, 0, 0), len(many)
+    pal = [many[i] for i in (0, 1, 2, 4, 3, 5, 6, 7)]        # the most frequent colours are in one plane only: less to draw
     n = [pal.index(p) for p in px]; open('b/title.in', 'wb').write(bytes(sum((n[at + k] >> plane & 1) << 7 - k for k in range(8)) for plane in range(3) for at in range(0, 81920, 8))); sh('b/pack b/title.in b/title.out')
     open('b/title.h', 'w').write('static const u32 TITLEPAL[8] = { %s };\nstatic const u8 TITLE[] __attribute__((aligned(4))) = { %s };\n' % (','.join('0x%02x%02x%02x' % p for p in pal), ','.join(map(str, open('b/title.out', 'rb').read()))))
 parts = [open('b/film.cdxl', 'rb').read(), open('b/pack.out', 'rb').read(), open('b/logos.lz', 'rb').read()]; at = 8 * len(parts); head = body = b''

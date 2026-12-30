@@ -7,18 +7,106 @@ extern char dbg[], *dend;
 #else
 #define SOMETHING dhrys
 #endif
-static char *col(char *o, const char *from, int n) { while (o - from < n) *o++ = ' '; *o = 0; return o; }
+/* Keep one copy of the padding loop on machines with 1 MB. */
+static char *__attribute__((noinline)) col(char *o, const char *from, int n) { while (o - from < n) *o++ = ' '; *o = 0; return o; }
+static char *itemcol(char *o, const char *name) { return col(put(o, name), o, 26); }
+static char *savevalue(char *o, const char *name, u32 v, int dec, const char *suffix) {
+    return put(num(itemcol(o, name), v, dec), suffix);
+}
+/* Same name, device and unit in the original drive summary and the full partition table. */
+static char *savedrives(char *o, int details) {
+    int i; char *line;
+    for (i = 0; i < known.drives; i++) {
+        const struct drive *d = &known.drive[i];
+        if (!details && !d->read) continue;
+        line = o;
+        o = put(o, d->name); *o++ = ' '; o = put(o, d->dev); *o++ = ' ';
+        o = col(num(o, d->unit, 0), line, 34);
+        if (!details) {
+            o = num(put(o, "read "), d->read, 0);
+            if (d->write) o = num(put(o, ", write "), d->write, 0);
+            o = put(o, d->fast ? " KB/s, into fast memory\n" : " KB/s, into chip memory\n");
+            continue;
+        }
+        o = d->mb ? partsize(o, d->mb) : put(o, "-");
+        o = put(col(o, line, 45), !d->read ? "-" : d->fast ? "fast" : "chip");
+        o = col(o, line, 52); o = d->read ? num(o, d->read, 0) : put(o, "no answer");
+        o = col(o, line, 64);
+        if (d->write) o = num(o, d->write, 0);
+        else o = put(o, !d->answers ? "-" : !d->parted ? "no partition" : d->wrote == W_DONE ? "no rate" : writestate[d->wrote]);
+        *o++ = '\n';
+    }
+    return o;
+}
+static char *saveheading(char *o, const char *heading, int count) {
+    o = put(o, heading); return count ? o : put(o, "None reported\n");
+}
+/* Use the readings already taken. Each hex() writes a dollar sign and eight digits. */
+static char *savedetails(char *o) {
+    char *line; int i; u32 v;
+    o = put(o, "\nHardware (WhichAmiga)\n");
+    for (i = 0; i < nhw; i++) {
+        o = itemcol(o, i == 1 ? "CPU at detection" : HW[i].name[0] ? HW[i].name : "Host");
+        o = put(o, HW[i].is); *o++ = '\n';
+    }
+    if ((v = figure("Clock"))) o = savevalue(o, "CPU test clock", v, 2, " MHz\n");
+    if (unsteady) o = put(o, "Clock not steady\n");
+    o = savevalue(o, "Free chip memory", bt->freechip >> 10, 0, " KB\n");
+    o = savevalue(o, "Free other memory", bt->freefast >> 10, 0, " KB\n");
+    o = itemcol(o, "Program address"); hex(o, (u32)_image); o += 9; *o++ = '\n';
+    o = put(itemcol(o, "Data cache"), cachetext()); *o++ = '\n';
+
+    o = saveheading(o, "\nAutoConfig cards\n", known.boards);
+    for (i = 0; i < known.boards; i++) {
+        const struct board *b = &known.board[i]; line = o;
+        o = put(o, (b->type & 0xc0) == 0x80 ? "Z3  " : "Z2  "); hex(o, b->addr); o += 9;
+        o = amount(put(o, "  "), b->size >> 10); o = boardid(col(o, line, 26), b);
+        o = boardname(put(o, "  "), b, 41); *o++ = '\n';
+    }
+    o = saveheading(o, "\nMemory map\n", known.mems);
+    for (i = 0; i < known.mems; i++) {
+        const struct mem *m = &known.mem[i]; u32 a = m->lower & 0xffff8000, z = (m->upper + 0x7fff) & 0xffff8000;
+        line = o; hex(o, a); o = put(o + 9, " - "); hex(o, z - 1);
+        o = amount(col(o + 9, line, 26), (z - a) >> 10);
+        o = put(col(o, line, 39), memkind(m, a)); *o++ = '\n';
+    }
+
+    o = saveheading(o, "\nPartition details\n", known.drives);
+    if (known.drives) o = put(o, "Name, device and unit             Size       Into   Read KB/s   Write KB/s\n");
+    o = savedrives(o, 1);
+
+    o = put(o, "\nComparisons\n");
+    if (xdhrys) o = savevalue(o, "xSysInfo MIPS", ratio100(xdhrys, 1757), 2, "\n");
+    if (chipspeed) o = savevalue(o, "Chip read vs A600", chipspeed, 2, " x\n");
+    if (mark3d) {
+        o = savevalue(o, "3D vs stock A1200", mark3d, 2, " x\n");
+        o = savevalue(o, "3D vs A500 with 1 MB", mark3d * 100 / A500MARK, 2, " x\n");
+    }
+    if (dhrys) for (i = 0; i < (int)(sizeof REF / sizeof *REF); i++) {
+        line = o; o = put(put(o, "Dhrystones vs "), REF[i].name); *o++ = ' '; o = put(o, REF[i].mhz);
+        o = col(put(o, " MHz"), line, 39); o = num(o, ratio100(dhrys, REF[i].dhry), 2); o = put(o, " x\n");
+    }
+    return o;
+}
 static void savetext(void) {
-    char *o = (char *)chip + 0x3c000, *line; int i, sect_ = -1; u32 s = overall(); saving.text = o; o = put(o, "RetroBench32 " VERSION KIND ", retro32.com\n\n"); line = o; o = machine(o); o = put(o, "\n"); if (known.on) { o = put(o, known.on == ON_UAE ? "In an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "In an emulator: Copperline" : known.on == ON_PI4000 ? "In an emulator: Pi4000" : known.on == ON_OTHER ? "In an emulator or FPGA, it seems" : known.on == ON_PIALL ? "In an emulator: a PiStorm that emulates the chips as well" : "With a PiStorm"); o = put(o, "\n"); }
-    if (s) { o = put(o, "\n"); line = o; o = put(o, "OVERALL SCORE"); o = col(o, line, 26); o = num(o, s, 0); o = put(o, "\n"); }
-    if (memscore()) { if (!s) o = put(o, "\n"); line = o; o = put(o, "MEMORY SCORE"); o = col(o, line, 26); o = num(o, memscore(), 0); o = put(o, "   (100: a 68030 at 50 MHz)\n"); }
-    for (i = 0; i < nr; i++) { if (R[i].sect / 10 != sect_) { sect_ = R[i].sect / 10; o = put(o, "\n"); } line = o; o = put(o, R[i].name); o = col(o, line, 26); o = num(o, R[i].value, R[i].dec); o = put(o, " "); o = put(o, R[i].unit); o = put(o, "\n"); }
+    char *o = (char *)chip + 0x3c000; int i, sect_ = -1; u32 s = overall(), ms = memscore();
+    saving.text = o; o = put(o, "RetroBench32 " VERSION KIND ", retro32.com\n\n"); o = machine(o); *o++ = '\n';
+    if (known.on) { o = put(o, known.on == ON_UAE ? "In an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "In an emulator: Copperline" : known.on == ON_PI4000 ? "In an emulator: Pi4000" : known.on == ON_OTHER ? "In an emulator or FPGA, it seems" : known.on == ON_PIALL ? "In an emulator: a PiStorm that emulates the chips as well" : "With a PiStorm"); *o++ = '\n'; }
+    if (s) { *o++ = '\n'; o = savevalue(o, "OVERALL SCORE", s, 0, "\n"); }
+    if (ms) { if (!s) *o++ = '\n'; o = savevalue(o, "MEMORY SCORE", ms, 0, "   (100: a 68030 at 50 MHz)\n"); }
+    for (i = 0; i < nr; i++) {
+        if (R[i].sect / 10 != sect_) { sect_ = R[i].sect / 10; *o++ = '\n'; }
+        o = savevalue(o, R[i].name, R[i].value, R[i].dec, " "); o = put(o, R[i].unit); *o++ = '\n';
+    }
     if (dhrys) o = put(o, "\nThe score goes by the Dhrystones of SysInfo. Dhrystones 2.1 are there to compare with xSysInfo.\n");
-    if (known.drives) { o = put(o, "\nHard drives\n"); for (i = 0; i < known.drives; i++) { struct drive *d = &known.drive[i]; if (!d->read) continue; line = o; o = put(o, d->name); o = put(o, " "); o = put(o, d->dev); o = put(o, " "); o = num(o, d->unit, 0); o = col(o, line, 34); o = put(o, "read "); o = num(o, d->read, 0); if (d->write) { o = put(o, ", write "); o = num(o, d->write, 0); } o = put(o, d->fast ? " KB/s, into fast memory\n" : " KB/s, into chip memory\n"); } }
+    if (known.drives) o = savedrives(put(o, "\nHard drives\n"), 0);
+    /* Last 16 KB of chip. Allow 6 KB for the details (18 hardware lines, at most 9 cards, 7 banks and 12 drives)
+       and leave the ranking address room even on a machine with every result. */
+    if (o - saving.text <= 0x4000 - 6144 - QRROOM - 64) o = savedetails(o);
 #ifndef DEBUGDISK
-    if (dhrys) { qrfill(); o = put(o, "\nFor the world ranking, open this address:\n"); o = put(o, qrtext); o = put(o, "\n"); } 
+    qrfill(); o = put(o, "\nFor the world ranking, open this address:\n"); o = put(o, qrtext); o = put(o, "\n");
 #else
-    o = put(o, "\nA test build: its results are not for the world ranking.\n"); if (dend != dbg) { o = put(o, "\n===== DEBUG =====\n"); o = put(o, dbg); }
+    o = put(o, "\nA test build: its results are not for the world ranking.\n"); if (dend != dbg) { const char *q = dbg; o = put(o, "\n===== DEBUG =====\n"); while (*q && o < saving.text + 0x4000 - 8) *o++ = *q++; *o = 0; }
 #endif
     saving.length = o - saving.text;
 }
