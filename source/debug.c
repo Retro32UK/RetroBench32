@@ -65,6 +65,16 @@ static void dsteady(void) {
     for (k = 0; k < 3; k++) { u32 lo = ~0u, hi = 0; for (i = 0; i < 8 && !dstop(); i++) { u32 t, n, v; if (k == 2) mem_ = work; n = timed(k == 0 ? adds : k == 1 ? dhry : mread1, E / 2, &t); if (k == 2) n *= 16; v = k ? per(n, t, 1) : per(n, t, cyc[cpukind]) / 10000; if (v < lo) lo = v; if (v > hi) hi = v; }
         if (!hi) return; o = dcol(l, put(l, nm[k]), 22); o = num(o, lo, k ? 0 : 2); o = dcol(l, o, 38); o = num(o, hi, k ? 0 : 2); o = put(o, " "); put(o, un[k]); dtext(l); }
 }
+/* the Kickstart ROM: is it read the same every time, and rightly? */
+static void romtest(void) {
+    u32 size = *(volatile u32 *)0xffffec, bad = 0, wrong = 0, s, n, i, seen = 0, t; const u32 *p; char l[90], *o; volatile u16 *v = (volatile u16 *)0xfffff0; static u16 is[8]; dtext(""); dtext("THE KICKSTART ROM"); doing("KICKSTART ROM");
+    if (size != 0x40000 && size != 0x80000) { dtext("No size in it that is known: left out"); return; }
+    for (n = 0, t = now(); n < 64 && now() - t < SECS(12) && !dstop(); n++) { for (s = 0, p = (const u32 *)(0x1000000 - size), i = size >> 4; i; i--) { u32 a = *p++; if ((s += a) < a) s++; a = *p++; if ((s += a) < a) s++; a = *p++; if ((s += a) < a) s++; a = *p++; if ((s += a) < a) s++; } if (s != 0xffffffffUL) bad++; }
+    o = put(l, "Its checksum, looked at "); o = num(o, n, 0); o = put(o, " times: wrong "); num(o, bad, 0); dtext(l);
+    for (i = 0; i < 8; i++) is[i] = v[i];
+    for (n = 0, t = now(); now() - t < SECS(5) && !dstop(); ) { int k; for (k = 0; k < 500; k++) for (i = 0; i < 8; i++) { u16 a = v[i]; if (a != (i ? 0x18 + i : is[0])) wrong++, seen = i << 16 | a; } n += 500; }
+    o = put(l, "The numbers of the interrupts in it, "); o = num(o, n, 0); o = put(o, " times: wrong "); o = num(o, wrong, 0); if (wrong) { o = put(o, ", the last "); hex(o, seen); } dtext(l);
+}
 static void dmachine(void) {
     int i; u32 v; char l[100], *o; dhead(); dtext("WHAT THE PROGRAM KNOWS ABOUT THE MACHINE"); 
     o = put(dcol(l, put(l, "Machine"), 34), ""); machine(o); dtext(l); o = put(dcol(l, put(l, "Runs on"), 34), known.on ? onname() : "nothing gave an emulator away"); dtext(l); if (known.host[0]) { o = put(dcol(l, put(l, "Host"), 34), known.host); dtext(l); }
@@ -85,7 +95,7 @@ static void dshow(int p) {
 }
 static void debug(void) {
     int p = 0, e; dend = dbg; *dend = 0; dpages = dlines = 0; hush(); arm = 0; { extern u32 emu68(void); if (cpukind == 4) arm = emu68(); } if (arm < 1000000) arm = 0;
-    paged = 0; count = 0; section("DEBUG"); screen(0, 0, 0, 0, 0); khit = 0; ddhry(); if (!dstop()) dclock(); if (!dstop()) dmem(); if (!dstop()) dsteady(); if (dstop()) dtext(ikeys & I_BACK ? "(stopped: ESC is down)" : khit & I_BACK ? "(stopped: ESC was pressed)" : "(stopped: right mouse button)"); dmachine(); sputs("#DONE\r\n");
+    paged = 0; count = 0; section("DEBUG"); screen(0, 0, 0, 0, 0); khit = 0; ddhry(); if (!dstop()) dclock(); if (!dstop()) dmem(); if (!dstop()) dsteady(); if (!dstop()) romtest(); if (dstop()) dtext(ikeys & I_BACK ? "(stopped: ESC is down)" : khit & I_BACK ? "(stopped: ESC was pressed)" : "(stopped: right mouse button)"); dmachine(); sputs("#DONE\r\n");
     released(); dshow(0); released(); for (;;) { u32 f = frames; while (frames == f) ; e = input(); if (e & I_BACK) break; if (e & (I_GO | I_LEFT | I_RIGHT)) { p = (p + (e & I_LEFT ? dpages - 1 : 1)) % dpages; dshow(p); } } released();
 }
 /* Karl's own picture, before the menu. It stands still for five seconds, then it falls to pieces: every dot of it (on slow Amigas every little square) belongs to one

@@ -31,7 +31,7 @@ static void lowtrap(int on);
 #define LOWTRAP(on)
 #endif
 #define RELEASE "1.23"      /* what is being worked on */
-#define BUILD "004"         /* the debug versions on the way there: one more for each that is given to anybody */
+#define BUILD "005"         /* the debug versions on the way there: one more for each that is given to anybody */
 #ifdef DEBUGDISK
 #define VERSION RELEASE "." BUILD
 #define KIND " DEBUG"
@@ -527,16 +527,26 @@ void retake(void) { W16(0x9e) = 0x00ff; W16(0x32) = 368; ciaget(); timer(); W16(
 static int starting = 1;      /* the loader's progress screen is still there */
 static void step(int p, const char *t) { barpercent(chip + BARPLANE, p); bartext(chip + BARPLANE, BARLINE1, 1, t); }
 #ifdef DEBUGDISK
-/* A real A500+ stopped because its interrupt for the picture went to address 0 and not to irq3. Address 0 leads here now, both when the processor starts to run there and
-   when it takes what is there for the vector (24 bits: $60000100 is a bra.w to $102, and as an address it is $100). It is counted, and whether our vector in $6c was still right:
-   if it was, the processor did not get it as it is in memory; if not, something has written over it. Then the interrupt goes where it should. 68000 only */
-extern u32 strays, straybad, straywas, strayat; extern void stray(void);
-__asm__(".text\n.globl stray\nstray: movem.l %d0-%d1,-(%sp)\n move %sr,%d0\n and.w #0x700,%d0\n cmp.w #0x300,%d0\n bne.s 3f\n addq.l #1,strays\n move.l 10(%sp),strayat\n move.l 0x6c.w,%d0\n cmp.l irqwas,%d0\n beq.s 1f\n"
-        " addq.l #1,straybad\n move.l %d0,straywas\n move.l irqwas,0x6c.w\n1: movem.l (%sp)+,%d0-%d1\n move.l irqwas,-(%sp)\n rts\n3: movem.l (%sp)+,%d0-%d1\n illegal\n"
-        ".bss\n.balign 4\n.globl strays,straybad,straywas,strayat,irqwas\nstrays: .space 4\nstraybad: .space 4\nstraywas: .space 4\nstrayat: .space 4\nirqwas: .space 4\n.text\n");
-static void lowtrap(int on) { extern u32 irqwas; volatile u32 *z = (volatile u32 *)0x100; static u32 had[3]; int i; if (cpukind) return; __asm__("" : "=a"(z) : "0"(z));
-    if (on) { for (i = 0; i < 3; i++) had[i] = z[i]; irqwas = z[-37]; z[0] = 0x4e714e71; z[1] = 0x4ef90000 | (u32)stray >> 16; ((volatile u16 *)z)[4] = (u32)stray; z[-64] = 0x60000100; } else { z[-64] = 0; for (i = 0; i < 3; i++) z[i] = had[i]; } }
-static char *straytext(char *o) { extern u8 _start[]; o = put(o, "INTERRUPTS THAT WENT ASTRAY: "); o = num(o, strays, 0); if (strays) { if (straybad) { o = put(o, "  VECTOR WAS "); hex(o, straywas); o += 9; } else o = put(o, "  VECTOR RIGHT"); o = put(o, " AT "); hex(o, strayat - (u32)_start); o += 9; } return o; }
+/* A real A500+ stopped because an interrupt went to address 0, and once to Exec's alert for interrupts that do not exist ($810000FF). A 68000 asks for the number of its vector, and
+   on an Amiga the last 16 bytes of the Kickstart ROM answer: $18 to $1f. Read wrongly, that is another vector. So here every one that is not used leads back to the right place, and
+   it is written down which it was. Vector 0 is address 0: what is there works both as an address ($6000xxxx is $xxxx with 24 bits) and as a bra.w to the same place. 68000 only */
+extern u32 strays, straybad, straywas, strayat, irqwas; extern u16 straylist[8]; extern u8 strayt[]; extern void stray0(void);
+__asm__(".text\n.globl strayt,stray0\nstrayt: .rept 256\n bsr.w 4f\n .endr\n4: move.l %d0,-(%sp)\n move.l 4(%sp),%d0\n sub.l #strayt+4,%d0\n lsr.w #2,%d0\n move.w %d0,strayno\n move.l (%sp)+,%d0\n addq.l #4,%sp\n bra.s 5f\n"
+        "stray0: clr.w strayno\n5: movem.l %d0-%d1/%a0,-(%sp)\n move %sr,%d0\n and.w #0x700,%d0\n beq.s 3f\n move.l strays,%d1\n and.w #7,%d1\n add.w %d1,%d1\n lea straylist,%a0\n move.w strayno,(%a0,%d1.w)\n addq.l #1,strays\n move.l 14(%sp),strayat\n"
+        " cmp.w #0x300,%d0\n bne.s 2f\n move.l 0x6c.w,%d0\n cmp.l irqwas,%d0\n beq.s 1f\n addq.l #1,straybad\n move.l %d0,straywas\n move.l irqwas,0x6c.w\n1: movem.l (%sp)+,%d0-%d1/%a0\n move.l irqwas,-(%sp)\n rts\n2: movem.l (%sp)+,%d0-%d1/%a0\n rte\n"
+        "3: movem.l (%sp)+,%d0-%d1/%a0\n illegal\n .bss\n.balign 4\n.globl strays,straybad,straywas,strayat,irqwas,straylist\nstrays: .space 4\nstraybad: .space 4\nstraywas: .space 4\nstrayat: .space 4\nirqwas: .space 4\nstraylist: .space 16\nstrayno: .space 4\n.text\n");
+#define LOWAT 0xe4      /* in the vectors 57 to 59, which a 68000 has no use for */
+static void lowtrap(int on) {
+    static u32 had[256]; volatile u32 *z = (volatile u32 *)0x100; volatile u16 *c; int i; if (cpukind) return; __asm__("" : "+a"(z)); z -= 64; __asm__("" : "+a"(z)); c = (volatile u16 *)(z + LOWAT / 4);
+    if (!on) { for (i = 0; i < 256; i++) if (i != 1 && (i < 2 || i > 63)) z[i] = had[i]; return; }       /* (those between are put back by glue.s) */
+    for (i = 0; i < 256; i++) had[i] = z[i]; irqwas = z[27];
+    for (i = 12; i < 256; i++) if ((i < 24 || i > 31) && (i < 57 || i > 59)) z[i] = (u32)strayt + i * 4;
+    c[0] = c[1] = 0x4e71; c[2] = 0x4ef9; c[3] = (u32)stray0 >> 16; c[4] = (u32)stray0; z[0] = 0x60000000 | LOWAT;
+}
+static char *straytext(char *o) {
+    extern u8 _start[]; u32 i; o = put(o, "INTERRUPTS THAT WENT ASTRAY: "); o = num(o, strays, 0); if (!strays) return o;
+    if (straybad) { o = put(o, " VECTOR WAS "); hex(o, straywas); o += 9; } o = put(o, " NUMBER"); for (i = 0; i < strays && i < 8; i++) { *o++ = ' '; o = num(o, straylist[i], 0); } return o;
+}
 #endif
 /* a fault of the processor: which, and where (counted from the start of the program). The 68000 puts more on the stack for the first two kinds */
 void crash(u32 kind, u16 *f) {
