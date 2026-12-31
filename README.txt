@@ -477,6 +477,15 @@ chips cannot be told apart.
 than a long piece of fast memory. "no effect" on a real machine means that the
 cache is not working on that memory.
 
+IF IT SAYS "INTERRUPTS THAT WENT ASTRAY"
+50 or 60 times a second the picture interrupts the processor. A plain 68000 then
+reads a number from the end of the Kickstart ROM to know where to go. On some
+machines it reads a wrong one now and then, and the Amiga crashes. RetroBench32
+puts it right, carries on and counts it. The scores are still good, but
+something in the Amiga is not. Clean the legs of the Kickstart ROM and push it back in
+firmly, then try another ROM. If that does not help: Gary (Gayle in an A600),
+the processor and the board.
+
 THE PARTICLE DEMO
 Effect             all, one after the other, or one to begin with
 Change             every 5, 10, 20, 30 or 60 seconds, or only on a click

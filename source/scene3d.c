@@ -4,7 +4,8 @@
 #include "b/models.h"
 #define ABS(a) ((a) < 0 ? -(a) : (a))
 struct vx { s16 x, y, z, w, u, v; };            /* as the camera sees it; w: height above the sea */
-static s16 cm[9], cpos[3]; static struct vx vb[256]; static u8 vcode[256];
+static s16 cm[9], cpos[3];  static u8 vcode[256];
+#define vb ((struct vx *)(big + sizeof big - 256 * sizeof(struct vx)))        /* behind the picture of 64000 bytes: a 1 MB Amiga has no room to spare */
 static u32 root(u32 n) { u32 r = 0, b = 1UL << 30; while (b > n) b >>= 2; for (; b; b >>= 2) if (n >= r + b) n -= r + b, r = (r >> 1) + b; else r >>= 1; return r; }
 static void unit(s32 *v) { int i; u32 l; while (ABS(v[0]) > 16000 || ABS(v[1]) > 16000 || ABS(v[2]) > 16000) for (i = 0; i < 3; i++) v[i] >>= 1; l = root(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (!l) l = 1; for (i = 0; i < 3; i++) v[i] = (v[i] << 14) / (s32)l; }
 static void lookat(const s16 *p, const s16 *t) {

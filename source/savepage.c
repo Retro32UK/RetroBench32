@@ -3,9 +3,9 @@
 #include "save.h"
 #ifdef DEBUGDISK
 extern char dbg[], *dend;
-#define SOMETHING (dhrys || dend != dbg)
+#define SOMETHING (dhrys || sect || dend != dbg)
 #else
-#define SOMETHING dhrys
+#define SOMETHING (dhrys || sect)     /* any test will do */
 #endif
 /* Keep one copy of the padding loop on machines with 1 MB. */
 static char *__attribute__((noinline)) col(char *o, const char *from, int n) { while (o - from < n) *o++ = ' '; *o = 0; return o; }
@@ -51,6 +51,7 @@ static char *savedetails(char *o) {
     }
     if ((v = figure("Clock"))) o = savevalue(o, "CPU test clock", v, 2, " MHz\n");
     if (unsteady) o = put(o, "Clock not steady\n");
+    { extern u32 strays; if (strays) { o = straytext(o); o = put(o, "\n(put right, but not a good sign: check the Kickstart ROM and its socket)\n"); } }
     o = savevalue(o, "Free chip memory", bt->freechip >> 10, 0, " KB\n");
     o = savevalue(o, "Free other memory", bt->freefast >> 10, 0, " KB\n");
     o = itemcol(o, "Program address"); hex(o, (u32)_image); o += 9; *o++ = '\n';

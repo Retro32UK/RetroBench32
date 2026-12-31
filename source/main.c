@@ -24,14 +24,14 @@ extern void hotread(void *, u32), chase(void *, u32), fill(void *, u32); extern 
 #define TW 80
 #define TH 128
 #define COPSIZE 2048
-#ifdef DEBUGDISK
+#ifndef PARTDEMO
 #define LOWTRAP(on) lowtrap(on)
 static void lowtrap(int on);
 #else
 #define LOWTRAP(on)
 #endif
 #define RELEASE "1.23"      /* what is being worked on */
-#define BUILD "005"         /* the debug versions on the way there: one more for each that is given to anybody */
+#define BUILD "006"         /* the debug versions on the way there: one more for each that is given to anybody */
 #ifdef DEBUGDISK
 #define VERSION RELEASE "." BUILD
 #define KIND " DEBUG"
@@ -172,8 +172,10 @@ static void result(const char *name, u32 value, int dec, const char *unit) {
 static void section(const char *name) { char l[48], *o; screen(0, 0, 0, 0, 0); clearline(0); clearline(29); clearline(30); o = num(l, count + 1, 0); o = put(o, "  "); put(o, name); large(3, 4, l); small(65, 8, "RetroBench32"); title = name; }
 static void go(void) { sputs("#S "); sputs(title); sputs("\r\n"); }       /* the host can time what lies between #S and #E */
 static void hold(int n) { u32 f = frames; while (frames - f < (u32)n && (CIAA(0) & 0x40)) idle(); }
-#ifdef DEBUGDISK
+#ifndef PARTDEMO
 static char *straytext(char *o);
+#endif
+#ifdef DEBUGDISK
 /* has anything written over the program, or does the memory it is in forget? A sum for every KB, taken at the start. 0: no, else 1 + where */
 static u32 codesum[512];
 static u32 codechanged(void) {
@@ -185,7 +187,9 @@ static void done(void) {
     sputs("#E\r\n"); sect++; count++;
 #ifdef DEBUGDISK
     { u32 c = codechanged(); char l[60]; if (c) { hex(put(l, "PROGRAM CHANGED AT "), c - 1); clearline(29); centre(29, l); sputs("#X "); sputs(l); sputs("\r\n"); hold(hz * 10); } }
-    { static u32 told; extern u32 strays; if (strays != told) { char l[90]; told = strays; straytext(l); clearline(29); clearline(30); centre(29, l); sputs("#X "); sputs(l); sputs("\r\n"); hold(hz * 4); } }
+#endif
+#ifndef PARTDEMO
+    { static u32 told; extern u32 strays; if (strays != told) { char l[100]; told = strays; straytext(l); clearline(29); clearline(30); centre(29, l); sputs("#X "); sputs(l); sputs("\r\n"); hold(hz * 4); } }
 #endif
     hold(hz * 3 / 2);
 }        /* time to read it */
@@ -526,26 +530,27 @@ void ciaget(void) { CIAA(13) = 0x7f; CIAB(13) = 0x7f; } void ciaput(void) { }
 void retake(void) { W16(0x9e) = 0x00ff; W16(0x32) = 368; ciaget(); timer(); W16(0x9c) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; }      /* the machine is ours again: glue.s, borrow */
 static int starting = 1;      /* the loader's progress screen is still there */
 static void step(int p, const char *t) { barpercent(chip + BARPLANE, p); bartext(chip + BARPLANE, BARLINE1, 1, t); }
-#ifdef DEBUGDISK
-/* A real A500+ stopped because an interrupt went to address 0, and once to Exec's alert for interrupts that do not exist ($810000FF). A 68000 asks for the number of its vector, and
-   on an Amiga the last 16 bytes of the Kickstart ROM answer: $18 to $1f. Read wrongly, that is another vector. So here every one that is not used leads back to the right place, and
-   it is written down which it was. Vector 0 is address 0: what is there works both as an address ($6000xxxx is $xxxx with 24 bits) and as a bra.w to the same place. 68000 only */
-extern u32 strays, straybad, straywas, strayat, irqwas; extern u16 straylist[8]; extern u8 strayt[]; extern void stray0(void);
-__asm__(".text\n.globl strayt,stray0\nstrayt: .rept 256\n bsr.w 4f\n .endr\n4: move.l %d0,-(%sp)\n move.l 4(%sp),%d0\n sub.l #strayt+4,%d0\n lsr.w #2,%d0\n move.w %d0,strayno\n move.l (%sp)+,%d0\n addq.l #4,%sp\n bra.s 5f\n"
-        "stray0: clr.w strayno\n5: movem.l %d0-%d1/%a0,-(%sp)\n move %sr,%d0\n and.w #0x700,%d0\n beq.s 3f\n move.l strays,%d1\n and.w #7,%d1\n add.w %d1,%d1\n lea straylist,%a0\n move.w strayno,(%a0,%d1.w)\n addq.l #1,strays\n move.l 14(%sp),strayat\n"
-        " cmp.w #0x300,%d0\n bne.s 2f\n move.l 0x6c.w,%d0\n cmp.l irqwas,%d0\n beq.s 1f\n addq.l #1,straybad\n move.l %d0,straywas\n move.l irqwas,0x6c.w\n1: movem.l (%sp)+,%d0-%d1/%a0\n move.l irqwas,-(%sp)\n rts\n2: movem.l (%sp)+,%d0-%d1/%a0\n rte\n"
-        "3: movem.l (%sp)+,%d0-%d1/%a0\n illegal\n .bss\n.balign 4\n.globl strays,straybad,straywas,strayat,irqwas,straylist\nstrays: .space 4\nstraybad: .space 4\nstraywas: .space 4\nstrayat: .space 4\nirqwas: .space 4\nstraylist: .space 16\nstrayno: .space 4\n.text\n");
-#define LOWAT 0xe4      /* in the vectors 57 to 59, which a 68000 has no use for */
+#ifndef PARTDEMO
+/* A real A500+ stopped because interrupts went to address 0, or to Exec's alert for interrupts that do not exist ($810000FF). A 68000 asks for the number of its vector, and on an
+   Amiga the last 16 bytes of the Kickstart ROM answer: $18 to $1f. That one read $00 or $ff now and then. So every vector that is not used leads to one place, which goes on to the
+   right one for the level of the interrupt, and counts. A 68000 has 24 address bits but keeps 32 in its program counter: the 8 others say which vector it was. Vector 0 is address 0:
+   what is there works both as an address and as a bra.w to the same place. 68000 only: the others are not asked, or take the number from elsewhere */
+extern u32 strays, straybad, straywas, irqwas; extern u8 straylist[8]; extern void stray(void);
+__asm__(".text\n.globl stray\nstray: subq.l #4,%sp\n movem.l %d0-%d2/%a0,-(%sp)\n bsr.w 1f\n1: move.l (%sp)+,%d2\n rol.l #8,%d2\n move %sr,%d0\n lsr.w #6,%d0\n and.w #0x1c,%d0\n beq.s 4f\n"
+        " move.l strays,%d1\n addq.l #1,strays\n and.w #7,%d1\n lea straylist,%a0\n move.b %d2,(%a0,%d1.w)\n lea 0x60.w,%a0\n add.w %d0,%a0\n move.l (%a0),%d1\n cmp.w #12,%d0\n bne.s 2f\n move.l irqwas,%d0\n beq.s 2f\n cmp.l %d0,%d1\n beq.s 2f\n"
+        " addq.l #1,straybad\n move.l %d1,straywas\n move.l %d0,(%a0)\n move.l %d0,%d1\n2: move.l %d1,16(%sp)\n movem.l (%sp)+,%d0-%d2/%a0\n rts\n4: movem.l (%sp)+,%d0-%d2/%a0\n addq.l #4,%sp\n illegal\n"
+        " .bss\n.balign 4\n.globl strays,straybad,straywas,irqwas,straylist\nstrays: .space 4\nstraybad: .space 4\nstraywas: .space 4\nirqwas: .space 4\nstraylist: .space 8\n.text\n");
+/* 0: the system gets its vectors back, to save a file. Those that lead to its alert stay ours, or the same fault would stop it halfway through writing */
 static void lowtrap(int on) {
-    static u32 had[256]; volatile u32 *z = (volatile u32 *)0x100; volatile u16 *c; int i; if (cpukind) return; __asm__("" : "+a"(z)); z -= 64; __asm__("" : "+a"(z)); c = (volatile u16 *)(z + LOWAT / 4);
-    if (!on) { for (i = 0; i < 256; i++) if (i != 1 && (i < 2 || i > 63)) z[i] = had[i]; return; }       /* (those between are put back by glue.s) */
-    for (i = 0; i < 256; i++) had[i] = z[i]; irqwas = z[27];
-    for (i = 12; i < 256; i++) if ((i < 24 || i > 31) && (i < 57 || i > 59)) z[i] = (u32)strayt + i * 4;
-    c[0] = c[1] = 0x4e71; c[2] = 0x4ef9; c[3] = (u32)stray0 >> 16; c[4] = (u32)stray0; z[0] = 0x60000000 | LOWAT;
+    static u32 had[193]; volatile u32 *z = (volatile u32 *)0x100; volatile u16 *c = (volatile u16 *)z; int i; if (cpukind) return; __asm__("" : "+a"(z)); __asm__("" : "+a"(c)); z -= 64; __asm__("" : "+a"(z));
+    if (!on) { u32 e = had[191]; irqwas = 0; z[0] = had[192]; for (i = 64; i < 256; i++) if (i < 67 || had[i - 64] != e || e < 0xf80000 || e >= 0x1000000) z[i] = had[i - 64]; return; }
+    for (i = 64; i < 256; i++) had[i - 64] = z[i]; had[192] = z[0]; irqwas = z[27];
+    for (i = 12; i < 256; i++) if ((i < 24 || i > 31) && (i < 64 || i > 66)) z[i] = (u32)stray | (u32)i << 24;
+    c[0] = c[1] = 0x4e71; c[2] = 0x4ef9; c[3] = (u32)stray >> 16; c[4] = (u32)stray; z[0] = 0x60000100;      /* (the code is where 64 to 66 were) */
 }
-static char *straytext(char *o) {
-    extern u8 _start[]; u32 i; o = put(o, "INTERRUPTS THAT WENT ASTRAY: "); o = num(o, strays, 0); if (!strays) return o;
-    if (straybad) { o = put(o, " VECTOR WAS "); hex(o, straywas); o += 9; } o = put(o, " NUMBER"); for (i = 0; i < strays && i < 8; i++) { *o++ = ' '; o = num(o, straylist[i], 0); } return o;
+static char *straytext(char *o) {       /* 80 characters at most: a line of the screen */
+    u32 i; o = put(o, "INTERRUPTS THAT WENT ASTRAY: "); o = num(o, strays, 0); if (!strays) return o;
+    if (straybad) { o = put(o, " $6C WAS "); hex(o, straywas); o += 9; } o = put(o, " NUMBER"); for (i = 0; i < strays && i < (straybad ? 5 : 8); i++) { *o++ = ' '; o = num(o, straylist[i], 0); } return o;
 }
 #endif
 /* a fault of the processor: which, and where (counted from the start of the program). The 68000 puts more on the stack for the first two kinds */
@@ -569,14 +574,14 @@ int main(struct boot *b) {
     W16(0x9a) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x9c) = 0x7fff; W16(0x96) = 0x7fff; W16(0x9e) = 0x00ff; W16(0x32) = 368; ciaget();
     aga = (W16(0x7c) & 0xff) == 0xf8 && (b->attn & 2); v = W16(4) >> 8 & 0x7f; if (v >= 0x20) W16(0x1dc) = v & 0x10 ? 0 : 0x20; hz = v & 0x10 ? 60 : 50; E = hz == 50 ? 709379UL : 715909UL;
     is020 = b->attn >> 1 & 1; cpukind = b->attn & 0x80 ? 5 : b->attn & 8 ? 4 : b->attn & 4 ? 3 : b->attn & 2 ? 2 : b->attn & 1; cpu = is020 ? &cpu_20 : &cpu_00; fpu = is020 && (b->attn & 0x70);
-    { u32 *d = (u32 *)text; for (v = 0; v < TW * TH / 4; v++) d[v] = 0; } step(98, "TIMING THE PROCESSOR"); timer(); W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; __asm__ volatile("move.w #0x2000,%sr");
+    { u32 *d = (u32 *)text; for (v = 0; v < TW * TH / 4; v++) d[v] = 0; } step(98, "TIMING THE PROCESSOR"); LOWTRAP(1); timer(); W16(0x96) = 0x83c0; W16(0x9a) = 0xc020; __asm__ volatile("move.w #0x2000,%sr");
 #ifdef PARTDEMO
     starting = 0; datacache(); if (cpukind == 3) look();        /* is it fast enough to mix the music? */
     for (v = 1;; v = 0) if (options(v)) demo();
 #endif
 #ifndef PARTDEMO
 #ifdef DEBUGDISK
-    lowtrap(1); codechanged();
+    codechanged();
 #endif
     sputs("\r\n#M RetroBench32 " VERSION KIND ": "); machine(l); sputs(l); sputs("\r\n"); datacache(); look(); { extern u32 emu68(void); if (cpukind == 4 && !known.on && emu68()) known.on = ON_PISTORM; } step(99, "LISTING WHAT IS IN THIS AMIGA");
     if (b->loadlines) result("Floppy, sequential", (b->loadbytes >> 6) * hz * 10 / 16 / b->loadlines, 1, "KB/s"); if (b->hdspeed) result("Hard disk read", b->hdspeed, 0, "KB/s"); report(); step(100, "READY"); starting = 0;

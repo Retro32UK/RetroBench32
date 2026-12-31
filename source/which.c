@@ -90,4 +90,5 @@ static void three(void) {      /* what the 3D tests found, and in what kind of A
     o = amount(l, memsize(1)); o = put(o, " chip + "); o = amount(o, memsize(0)); o = put(o, " other   Program runs in "); { u32 a = (u32)_image; put(o, a < 0x200000 ? "chip" : a >= 0xc00000 && a < 0xe00000 ? "slow" : "fast"); } ROW("Memory");
     if (!known.boards) { put(l, "none that announce themselves"); ROW("Cards"); }
     for (i = 0; i < known.boards && i < 3; i++) { struct board *b = &known.board[i]; if (i == 2 && known.boards > 3) { o = put(l, "and "); o = num(o, known.boards - 2, 0); put(o, " more, see the page with the cards"); } else { o = boardname(l, b, 41); o = put(o, "  "); amount(o, b->size >> 10); } ROW(i ? "" : "Cards"); }
+    { extern u32 strays; if (strays && known.boards < 3) { o = num(l, strays, 0); put(o, " interrupts went astray: check the ROM"); txt(24, y, "Fault", HOT); txt(V, y, l, HOT); } }
 }
