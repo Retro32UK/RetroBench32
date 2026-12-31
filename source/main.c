@@ -46,13 +46,20 @@ static u32 now(void) {
     v = ~((u32)a << 24 | (u32)b << 16 | (u32)c << 8 | d); if (lastnow - v - 1 < 0x20000) return lastnow; return lastnow = v;
 }
 static void timer(void) { CIAA(13) = 0x7f; CIAA(14) = 0; CIAA(15) = 0; CIAA(4) = CIAA(5) = CIAA(6) = CIAA(7) = 0xff; CIAA(15) = 0x51; CIAA(14) = 0x11; lastnow = 0; }
-static u32 per(u32 count, u32 ticks, u32 scale) {       /* count * scale / seconds without floating point */
+static u32 perdiv(u32 count, u32 ticks, u32 scale, u32 divisor) {       /* count * scale per second, divided by a power of ten */
     while (count > 0xffffffffUL / scale) { count >>= 1; ticks >>= 1; }
     count *= scale; { u32 q = 0, r = 0; int i; if (!ticks) ticks = 1;     /* count * E / ticks in 64 bits */
         u32 hi = 0, lo = 0, m = E; for (i = 31; i >= 0; i--) { hi = hi << 1 | lo >> 31; lo <<= 1; if (count >> i & 1) { lo += m; if (lo < m) hi++; } }
+        /* For MHz and MFLOPS, move factors of ten into ticks until the quotient fits.
+           Each time ticks <= hi < E, so ten times ticks still fits. */
+        if (divisor > 1) {
+            while (hi >= ticks && divisor > 1) { ticks *= 10; divisor /= 10; }
+            if (hi >= ticks) return 0xffffffffUL;
+        }
         for (i = 31; i >= 0; i--) { r = r << 1 | (hi >> i & 1); if (r >= ticks) r -= ticks; }
-        for (i = 31; i >= 0; i--) { int o = r >> 31; r = r << 1 | (lo >> i & 1); q <<= 1; if (o || r >= ticks) { r -= ticks; q |= 1; } } return q; }
+        for (i = 31; i >= 0; i--) { int o = r >> 31; r = r << 1 | (lo >> i & 1); q <<= 1; if (o || r >= ticks) { r -= ticks; q |= 1; } } return divisor == 1 ? q : q / divisor; }
 }
+static u32 per(u32 count, u32 ticks, u32 scale) { return perdiv(count, ticks, scale, 1); }
 /* --- serial port and text */
 static void sputc(char c) { int n = 20000; while (!(W16(0x18) & 0x2000) && n--) ; W16(0x30) = 0x100 | (u8)c; }
 static void sputs(const char *s) { while (*s) sputc(*s++); }
@@ -170,11 +177,11 @@ static u32 batch(void (*f)(u32), u32 *ticks) {        /* how often, in five seco
 static void t_sys(void) {
     static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t, n;
     section("PROCESSOR"); screen(0, 0, 0, 0, 0); go();
-    n = batch(adds, &t); mhz = per(n, t, cyc[cpukind]) / 10000; result("Clock", mhz, 2, "MHz");
+    n = batch(adds, &t); mhz = perdiv(n, t, cyc[cpukind], 10000); result("Clock", mhz, 2, "MHz");
     depth = 3; for (n = 0; n < 61440 / 4; n++) ((u32 *)work)[n] = 0; big2(160, 112, "THE PROCESSOR AT WORK", 1, 2); showplanes(work, 20480); bare(3, 0xb200, aga); colour(1, 0x88aaee); colour(0, 0x000011);      /* the kind of picture that SysInfo has on show meanwhile: it takes its share of the bus */
     n = batch(dhry, &t); dhrys = per(n, t, 1); screen(0, 0, 0, 0, 0); result("Dhrystones", dhrys, 0, "as SysInfo"); mips = dhrys * 100 / 958; result("MIPS", mips, 2, "as SysInfo");
     dhry21_init(); { u32 n21 = 0, some = is020 ? 50 : 10; t = now(); do { dhry21(some); n21 += some; } while (now() - t < SECS(3)); xdhrys = per(n21, now() - t, 1); } result("Dhrystones 2.1", xdhrys, 0, "as xSysInfo");       /* to compare with only: it is in no score */
-    if (fpu) { n = batch(fpu_ops, &t); mflops = per(n, t, 20) / 10000; result("MFLOPS", mflops, 2, "add+mul"); }
+    if (fpu) { n = batch(fpu_ops, &t); mflops = perdiv(n, t, 20, 10000); result("MFLOPS", mflops, 2, "add+mul"); }
     done();
 }
 static u32 fastread(u8 *f, u32 longs, int secs, int part) { u32 t = now(), n = 0; int i, k = 32768 / longs; do { for (i = 0; i < k; i++) chipread(f, longs); n += 128; } while (now() - t < SECS(secs) / part); return per(n, now() - t, 1); }
@@ -191,8 +198,8 @@ static void datacache(void) {
     if (!ok) cacr(0x2100, 0x0808); __asm__ volatile("move.w %0,%%sr" : : "d"(sr) : "cc", "memory"); { char l[12]; hex(l, cacr(0, 0)); sputs(ok ? "#DC on " : "#DC off "); sputs(l); sputs("\r\n"); }
 }
 static void look(void) {           /* before the menu: the clock, and whether the cache holds data */
-    static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t = now(), n = 0, a, b; do { adds(is020 ? 400 : 100); n += is020 ? 400 : 100; } while (now() - t < SECS(1) / 4); mhz = per(n, now() - t, cyc[cpukind]) / 10000; uncached = 0;
-    if ((cpukind == 2 || cpukind == 3) && known.on != ON_UAE && known.on != ON_PISTORM && known.on != ON_PIALL) { extern void divs_(u32); u32 m; t = now(); n = 0; do { divs_(40); n += 40; } while (now() - t < SECS(1) / 8); m = per(n, now() - t, 23080) / 100000; sputs("#C "); { char l[20]; num(l, m, 2); sputs(l); } sputs("\r\n"); if (m > mhz + mhz / 4 && m < mhz * 6) mhz = m, uncached = 1; }
+    static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t = now(), n = 0, a, b; do { adds(is020 ? 400 : 100); n += is020 ? 400 : 100; } while (now() - t < SECS(1) / 4); mhz = perdiv(n, now() - t, cyc[cpukind], 10000); uncached = 0;
+    if ((cpukind == 2 || cpukind == 3) && known.on != ON_UAE && known.on != ON_PISTORM && known.on != ON_PIALL) { extern void divs_(u32); u32 m; t = now(); n = 0; do { divs_(40); n += 40; } while (now() - t < SECS(1) / 8); m = perdiv(n, now() - t, 23080, 100000); sputs("#C "); { char l[20]; num(l, m, 2); sputs(l); } sputs("\r\n"); if (m > mhz + mhz / 4 && m < mhz * 6) mhz = m, uncached = 1; }
     if (cpukind < 3 || !bt->fast) return; a = cacheread(1, 8); b = fastread(bt->fast, 16384, 1, 8); cached = a > b + b / 3 ? 1 : -1;
 }
 static void t_mem(void) {
