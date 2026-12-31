@@ -31,7 +31,7 @@ static void lowtrap(int on);
 #define LOWTRAP(on)
 #endif
 #define RELEASE "1.23"      /* what is being worked on */
-#define BUILD "006"         /* the debug versions on the way there: one more for each that is given to anybody */
+#define BUILD "007"         /* the debug versions on the way there: one more for each that is given to anybody */
 #ifdef DEBUGDISK
 #define VERSION RELEASE "." BUILD
 #define KIND " DEBUG"

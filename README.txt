@@ -533,7 +533,8 @@ emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to
 give fast to chip more weight. Also for finding that the 4 MB test of 1.21 wrote
 past the end of its memory, and for the fix that is in 1.22. 1.23 has more
 of his: the finer 3D score, the cards, memory and drives in the saved file, and
-the finding that looking at the clock too often made a PiStorm seem slower.
+the finding that looking at the clock too often made a PiStorm seem slower, room
+for a clock beyond 4295 MHz, and the right Agnus for an A600 with 1 MB.
 to Dave, Retro32's local AI model (Qwen 35b), who read the source and found that
 very fast drives could overrun a text buffer in the QR code.
 

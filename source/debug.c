@@ -62,7 +62,7 @@ static void dmem(void) {
 /* the same thing eight times: a steady machine gives the same figure */
 static void dsteady(void) {
     static const char *const nm[3] = { "Clock", "Dhrystones (SysInfo)", "Chip read" }, *const un[3] = { "MHz", "a second", "KB/s" }; static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; int k, i; char l[100], *o; dtext(""); dtext("THE SAME EIGHT TIMES: LOWEST, HIGHEST"); doing("IS IT STEADY?");
-    for (k = 0; k < 3; k++) { u32 lo = ~0u, hi = 0; for (i = 0; i < 8 && !dstop(); i++) { u32 t, n, v; if (k == 2) mem_ = work; n = timed(k == 0 ? adds : k == 1 ? dhry : mread1, E / 2, &t); if (k == 2) n *= 16; v = k ? per(n, t, 1) : per(n, t, cyc[cpukind]) / 10000; if (v < lo) lo = v; if (v > hi) hi = v; }
+    for (k = 0; k < 3; k++) { u32 lo = ~0u, hi = 0; for (i = 0; i < 8 && !dstop(); i++) { u32 t, n, v; if (k == 2) mem_ = work; n = timed(k == 0 ? adds : k == 1 ? dhry : mread1, E / 2, &t); if (k == 2) n *= 16; v = k ? per(n, t, 1) : perdiv(n, t, cyc[cpukind], 10000); if (v < lo) lo = v; if (v > hi) hi = v; }
         if (!hi) return; o = dcol(l, put(l, nm[k]), 22); o = num(o, lo, k ? 0 : 2); o = dcol(l, o, 38); o = num(o, hi, k ? 0 : 2); o = put(o, " "); put(o, un[k]); dtext(l); }
 }
 /* the Kickstart ROM: is it read the same every time, and rightly? */

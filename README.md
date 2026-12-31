@@ -1,6 +1,6 @@
 # RetroBench32
 
-> **This branch is a test build, 1.23.006.** It is here to try out what goes into 1.23. Its results are not for the world ranking, so it shows no code to scan. For the proper release go to the [main branch](https://github.com/Retro32UK/RetroBench32/tree/main).
+> **This branch is a test build, 1.23.007.** It is here to try out what goes into 1.23. Its results are not for the world ranking, so it shows no code to scan. For the proper release go to the [main branch](https://github.com/Retro32UK/RetroBench32/tree/main).
 
 Another Amiga benchmark app, but with added particle effects and a demo mode. Enjoy.
 
@@ -14,8 +14,8 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 
 | File | What it is |
 |---|---|
-| [RetroBench32-1.23.006-debug.adf](RetroBench32-1.23.006-debug.adf) | the test build as a bootable disk, with DEBUG: QUESTION THIS AMIGA in the place of the particle demo |
-| [RetroBench32-1.23.006-debug.lha](RetroBench32-1.23.006-debug.lha) | the same as a program for your hard drive, with an icon |
+| [RetroBench32-1.23.007-debug.adf](RetroBench32-1.23.007-debug.adf) | the test build as a bootable disk, with DEBUG: QUESTION THIS AMIGA in the place of the particle demo |
+| [RetroBench32-1.23.007-debug.lha](RetroBench32-1.23.007-debug.lha) | the same as a program for your hard drive, with an icon |
 
 ## What it does
 
@@ -43,7 +43,7 @@ A disk in DF1: comes after the hard drive, so the Amiga starts from the hard dri
 
 ## From a hard drive
 
-Unpack [RetroBench32-1.23.006-debug.lha](RetroBench32-1.23.006-debug.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
+Unpack [RetroBench32-1.23.007-debug.lha](RetroBench32-1.23.007-debug.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
 
 - It takes over the whole Amiga: save your work first. A restart (CTRL and both Amiga keys) is the way back
 - Before that, every file system is asked to write what it still has and then to stop, so that nothing is left half written
@@ -326,7 +326,7 @@ To [TerribleFire](https://github.com/terriblefire) for letting us use the TF too
 
 To the SPAG A team: Mic, James and Jon.
 
-To [Origin-m68k](https://github.com/Origin-m68k), for finding that hard drives were measured too slowly on ECS machines with an accelerator, and for the ideas to count AGA-Storm as an emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to give fast to chip more weight. Also for finding that the 4 MB test of 1.21 wrote past the end of its memory, and for the fix that is in 1.22 ([#2](https://github.com/Retro32UK/RetroBench32/pull/2)).
+To [Origin-m68k](https://github.com/Origin-m68k), for finding that hard drives were measured too slowly on ECS machines with an accelerator, and for the ideas to count AGA-Storm as an emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to give fast to chip more weight. Also for finding that the 4 MB test of 1.21 wrote past the end of its memory, and for the fix that is in 1.22 ([#2](https://github.com/Retro32UK/RetroBench32/pull/2)). 1.23 has more: the finer 3D score ([#3](https://github.com/Retro32UK/RetroBench32/pull/3)), the cards, memory and drives in the saved file ([#4](https://github.com/Retro32UK/RetroBench32/pull/4)), the right Agnus for an A600 with 1 MB ([#5](https://github.com/Retro32UK/RetroBench32/pull/5)), room for a clock and MFLOPS beyond 4295 ([#6](https://github.com/Retro32UK/RetroBench32/pull/6)) and 60 fps for NTSC in decode.py ([#7](https://github.com/Retro32UK/RetroBench32/pull/7)).
 
 To Dave, Retro32's local AI model (Qwen 35b), who read the source and found that very fast drives could overrun a text buffer in the QR code.
 
