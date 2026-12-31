@@ -25,7 +25,7 @@ static void report(void) {
     put(hw("Floating point unit"), !fpu ? "not available" : cpukind == 5 ? "68060fpu" : cpukind == 4 ? "68040fpu" : bt->attn & 0x20 ? "MC68882" : "MC68881");
     o = hw("Memory management unit"); if (cpukind < 3) put(o, "not available"); else if (cpukind == 3) put(o, "68030mmu, unless it is an EC030"); else { o = put(o, cpukind == 5 ? "68060mmu " : "68040mmu "); put(o, bt->chipok ? "not active" : "running"); }
     o = put(hw("Custom graphics chip"), den == 0xf8 ? "AGA Lisa 4203" : ecs ? "ECS Denise 8373" : "OCS Denise 8362"); o = put(o, " (rev "); o = num(o, den & 7, 0); put(o, ")");
-    o = hw("Custom animation chip"); if (ag >= 0x20 && (ag & 15) >= 2) { o = put(o, ntsc ? "AGA NTSC Alice 8374, rev " : "AGA PAL Alice 8374, rev "); put(o, (ag & 15) <= 2 ? "0-2" : "3-4"); } else if (ag >= 0x20) { o = put(o, ntsc ? "ECS NTSC " : "ECS PAL "); put(o, fat ? "Super Agnus 8372b 2M" : memsize(1) > 1024 ? "Super Agnus 8375 2M" : "Fatter Agnus 8372a 1M"); } else put(o, ntsc ? "OCS NTSC Agnus 8361/8370 512K" : "OCS PAL Agnus 8367/8371 512K");
+    o = hw("Custom animation chip"); if (ag >= 0x20 && (ag & 15) >= 2) { o = put(o, ntsc ? "AGA NTSC Alice 8374, rev " : "AGA PAL Alice 8374, rev "); put(o, (ag & 15) <= 2 ? "0-2" : "3-4"); } else if (ag >= 0x20) { o = put(o, ntsc ? "ECS NTSC " : "ECS PAL "); put(o, fat ? "Super Agnus 8372b 2M" : (gay == 0xd0 || memsize(1) > 1024) ? "Super Agnus 8375 2M" : "Fatter Agnus 8372a 1M"); } else put(o, ntsc ? "OCS NTSC Agnus 8361/8370 512K" : "OCS PAL Agnus 8367/8371 512K");
     o = put(hw("Other custom chips"), "Paula 8364 (rev "); o = num(o, W16(0x16) & 0xfe, 0); o = put(o, ")"); if (ram && ram != 255) { o = put(o, ", Ramsey (rev "); o = num(o, ram, 0); o = put(o, ")"); } if (gay) { o = put(o, ", Gayle (rev "); o = num(o, gay, 0); put(o, ")"); } else put(o, ", Gary");
     put(hw("Graphics system"), aga ? "Amiga AGA" : ag >= 0x20 && ecs ? "Amiga ECS" : ag >= 0x20 ? "Amiga OCS with an ECS Agnus" : "Amiga OCS");
     put(onat = hw("Running on"), onname()); if (known.host[0]) put(hw(""), known.host);
@@ -50,18 +50,30 @@ static u32 memscore(void) {
     static const struct { const char *fast, *slow; u32 is; } M[5] = { { "Fast read", "Slow read", 19327 }, { "Fast write", "Slow write", 26592 }, { "Copy fast-fast", "Copy slow-slow", 11084 }, { "Copy fast-chip", "Copy slow-chip", 2886 }, { "Fast memory, random", "Slow memory, random", 235 } };
     u32 v, sum = 0; int i; for (i = 0; i < 5; i++) { if (!(v = figure(M[i].fast)) && !(v = figure(M[i].slow))) return 0; sum += i == 4 ? v * 1000 / M[i].is * 100 : M[i].is * 100000 / v * (i == 3 ? 2 : 1); } return sum ? 60000000 / sum : 0;
 }
+/* Shared with the saved report. */
+static char *boardid(char *o, const struct board *b) {
+    o = num(o, b->maker, 0); *o++ = '/'; return num(o, b->product, 0);
+}
+static const char *__attribute__((noinline)) memkind(const struct mem *m, u32 a) {
+    return m->attr & 2 ? "chip memory" : a >= 0xc00000 && a < 0xe00000 ? "slow memory" : a < 0x1000000 ? "fast memory, 24 bit" : "fast memory, 32 bit";
+}
 static void cards(void) {
     int i; char l[80], *o; panel(8, 34, 624, 106, "CARDS (ZORRO AND OTHERS WITH AUTOCONFIG)"); panel(8, 144, 624, 92, "MEMORY");
-    for (i = 0; i < known.boards; i++) { struct board *b = &known.board[i]; int y = 54 + i * 9; o = num(l, b->maker, 0); *o++ = '/'; num(o, b->product, 0); txt(24, y, l, SOFT); boardname(l, b, 41); txt(112, y, l, INK); txt(448, y, (b->type & 0xc0) == 0x80 ? "Z3" : "Z2", SOFT); hex(l, b->addr); txt(472, y, l, SOFT); amount(l, b->size >> 10); right(616, y, l, INK); }
+    for (i = 0; i < known.boards; i++) { struct board *b = &known.board[i]; int y = 54 + i * 9; boardid(l, b); txt(24, y, l, SOFT); boardname(l, b, 41); txt(112, y, l, INK); txt(448, y, (b->type & 0xc0) == 0x80 ? "Z3" : "Z2", SOFT); hex(l, b->addr); txt(472, y, l, SOFT); amount(l, b->size >> 10); right(616, y, l, INK); }
     if (!known.boards) { txt(24, 62, "None. Many accelerators and memory cards do not announce themselves this", INK); txt(24, 74, "way: what they bring is listed under MEMORY.", INK); }
-    for (i = 0; i < known.mems; i++) { struct mem *m = &known.mem[i]; int y = 164 + i * 9; u32 a = m->lower & 0xffff8000, z = (m->upper + 0x7fff) & 0xffff8000; hex(l, a); txt(24, y, l, SOFT); txt(104, y, "-", SOFT); hex(l, z - 1); txt(120, y, l, SOFT); txt(232, y, m->attr & 2 ? "chip memory" : a >= 0xc00000 && a < 0xe00000 ? "slow memory" : a < 0x1000000 ? "fast memory, 24 bit" : "fast memory, 32 bit", INK); amount(l, (z - a) >> 10); right(496, y, l, INK); }
+    for (i = 0; i < known.mems; i++) { struct mem *m = &known.mem[i]; int y = 164 + i * 9; u32 a = m->lower & 0xffff8000, z = (m->upper + 0x7fff) & 0xffff8000; hex(l, a); txt(24, y, l, SOFT); txt(104, y, "-", SOFT); hex(l, z - 1); txt(120, y, l, SOFT); txt(232, y, memkind(m, a), INK); amount(l, (z - a) >> 10); right(496, y, l, INK); }
     if (memscore()) { o = put(l, "MEMORY SCORE "); num(o, memscore(), 0); right(616, 149, l, GOLD); }
     if (figure("Fast 4 MB read")) { o = put(l, "4 MB OF IT:  read "); o = num(o, figure("Fast 4 MB read"), 0); o = put(o, ", write "); o = num(o, figure("Fast 4 MB write"), 0); o = put(o, " KB/s, random "); o = num(o, figure("Fast 4 MB random"), 0); put(o, " ns"); txt(24, 226, l, GOLD); }
 }
+static char *partsize(char *o, u32 mb) {
+    if (mb >= 10240) return put(num(o, mb * 10 / 1024, 1), " GB");
+    return put(num(o, mb, 0), " MB");
+}
+static const char *const writestate[] = { "not measured", "", "protected", "unsteady", "FAILED", "not possible" };
 static void drives(void) {
-    static const char *const no[] = { "not measured", "", "protected", "unsteady", "FAILED", "not possible" }; int i, y; char l[40], *o; panel(8, 34, 624, 202, "HARD DRIVES AND THEIR PARTITIONS");
+    int i, y; char l[40]; panel(8, 34, 624, 202, "HARD DRIVES AND THEIR PARTITIONS");
     txt(24, 54, "NAME", SOFT); txt(96, 54, "DEVICE", SOFT); right(280, 54, "UNIT", SOFT); right(352, 54, "SIZE", SOFT); txt(368, 54, "INTO", SOFT); right(488, 54, "READ KB/s", SOFT); right(608, 54, "WRITE KB/s", SOFT);
-    for (i = 0; i < known.drives; i++) { struct drive *d = &known.drive[i]; y = 66 + i * 10; txt(24, y, d->name, INK); txt(96, y, d->dev, SOFT); num(l, d->unit, 0); right(280, y, l, SOFT); if (d->mb) { if (d->mb >= 10240) { o = num(l, d->mb * 10 / 1024, 1); put(o, " GB"); } else { o = num(l, d->mb, 0); put(o, " MB"); } right(352, y, l, INK); } if (d->read) txt(368, y, d->fast ? "fast" : "chip", SOFT); num(l, d->read, 0); right(488, y, d->read ? l : "no answer", d->read ? GOLD : SOFT); num(l, d->write, 0); right(608, y, !d->answers ? "" : !d->parted ? "no partition" : d->write ? l : no[d->wrote], d->write ? GOLD : SOFT); }
+    for (i = 0; i < known.drives; i++) { struct drive *d = &known.drive[i]; y = 66 + i * 10; txt(24, y, d->name, INK); txt(96, y, d->dev, SOFT); num(l, d->unit, 0); right(280, y, l, SOFT); if (d->mb) { partsize(l, d->mb); right(352, y, l, INK); } if (d->read) txt(368, y, d->fast ? "fast" : "chip", SOFT); num(l, d->read, 0); right(488, y, d->read ? l : "no answer", d->read ? GOLD : SOFT); num(l, d->write, 0); right(608, y, !d->answers ? "" : !d->parted ? "no partition" : d->write ? l : writestate[d->wrote], d->write ? GOLD : SOFT); }
     if (!known.drives) txt(24, 80, "None found.", INK);
     txt(24, 200, "Writing is measured if you hold the right button when asked at the start.", SOFT); txt(24, 212, "It puts back what is there, and checks it: no files, no space needed.", SOFT); txt(24, 224, "INTO: the memory it was read into. Chip holds a fast drive back.", SOFT);
 }
@@ -78,4 +90,5 @@ static void three(void) {      /* what the 3D tests found, and in what kind of A
     o = amount(l, memsize(1)); o = put(o, " chip + "); o = amount(o, memsize(0)); o = put(o, " other   Program runs in "); { u32 a = (u32)_image; put(o, a < 0x200000 ? "chip" : a >= 0xc00000 && a < 0xe00000 ? "slow" : "fast"); } ROW("Memory");
     if (!known.boards) { put(l, "none that announce themselves"); ROW("Cards"); }
     for (i = 0; i < known.boards && i < 3; i++) { struct board *b = &known.board[i]; if (i == 2 && known.boards > 3) { o = put(l, "and "); o = num(o, known.boards - 2, 0); put(o, " more, see the page with the cards"); } else { o = boardname(l, b, 41); o = put(o, "  "); amount(o, b->size >> 10); } ROW(i ? "" : "Cards"); }
+    { extern u32 strays; if (strays && known.boards < 3) { o = num(l, strays, 0); put(o, " interrupts went astray: check the ROM"); txt(24, y, "Fault", HOT); txt(V, y, l, HOT); } }
 }

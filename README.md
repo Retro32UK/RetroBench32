@@ -12,10 +12,10 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 
 | File | What it is |
 |---|---|
-| [RetroBench32-1.22.adf](RetroBench32-1.22.adf) | the whole benchmark, with the particle demo |
-| [RetroBench32-1.22.lha](RetroBench32-1.22.lha) | the same benchmark as a program for your hard drive, with an icon |
-| [particles-1.22.adf](particles-1.22.adf) | just the particle demo and its music |
-| [RetroBench32-1.22.zip](RetroBench32-1.22.zip) | both disks, the README and the source |
+| [RetroBench32-1.23.adf](RetroBench32-1.23.adf) | the whole benchmark, with the particle demo |
+| [RetroBench32-1.23.lha](RetroBench32-1.23.lha) | the same benchmark as a program for your hard drive, with an icon |
+| [particles-1.23.adf](particles-1.23.adf) | just the particle demo and its music |
+| [RetroBench32-1.23.zip](RetroBench32-1.23.zip) | both disks, the README and the source |
 
 ## What it does
 
@@ -43,7 +43,7 @@ A disk in DF1: comes after the hard drive, so the Amiga starts from the hard dri
 
 ## From a hard drive
 
-Unpack [RetroBench32-1.22.lha](RetroBench32-1.22.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
+Unpack [RetroBench32-1.23.lha](RetroBench32-1.23.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
 
 - It takes over the whole Amiga: save your work first. A restart (CTRL and both Amiga keys) is the way back
 - Before that, every file system is asked to write what it still has and then to stop, so that nothing is left half written
@@ -81,6 +81,14 @@ SAVE RESULTS TO DISK writes everything that was measured to a text file:
 - Your drives are safe from it: once the menu is there, nothing is written to a hard drive any more. SAVE RESULTS TO DISK goes back to 50 MHz for as long as it writes to your floppy; started from a hard drive, it does not save at all after overclocking, until the next restart
 
 What was measured before is forgotten, so that results of two speeds are never mixed, and the ranking shows such results as overclocked. The setting is gone after a reset: for your Workbench use cpuspeed from TerribleFire's own tools, https://github.com/terriblefire/tftools, which this follows. Real TF1260 cards of both kinds (products 130 and 131) are in the ranking at 100.9 MHz. The TF4060 has only been tested with an imitation of the card.
+
+You can save after any test. Besides the results the file has the hardware, cards, memory, drives and partitions, and comparisons with other Amigas.
+
+## If it says "INTERRUPTS THAT WENT ASTRAY"
+
+50 or 60 times a second the picture interrupts the processor. A plain 68000 then reads a number from the end of the Kickstart ROM to know where to go. On some machines it reads a wrong one now and then, and the Amiga crashes. RetroBench32 puts it right, carries on and counts it.
+
+The scores are still good, but something in the Amiga is not. Clean the legs of the Kickstart ROM and push it back in firmly, then try another ROM. If that does not help: Gary (Gayle in an A600), the processor and the board, above all after a leaking battery.
 
 ## Can I trust the numbers?
 
@@ -144,7 +152,7 @@ The base for everything else. No system is running, interrupts are nearly all of
 #### Memory score
 - **What it does:** Fast read, write, copy and random, and fast to chip, which counts twice, as a harmonic mean. 100 is a real 68030 at 50 MHz.
 - **Why:** Memory decides a lot in games and demos, fast to chip most of all.
-- **What it shows:** It is not in the overall score, so that the scores of 1.18 to 1.22 can still be compared.
+- **What it shows:** It is not in the overall score, so that the scores of 1.18 to 1.23 can still be compared.
 
 #### Data cache read (2 s)
 - **What it does:** Reads the same few bytes again and again (68020 or better).
@@ -326,7 +334,9 @@ To [TerribleFire](https://github.com/terriblefire) for letting us use the TF too
 
 To the SPAG A team: Mic, James and Jon.
 
-To [Origin-m68k](https://github.com/Origin-m68k), for finding that hard drives were measured too slowly on ECS machines with an accelerator, and for the ideas to count AGA-Storm as an emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to give fast to chip more weight. Also for finding that the 4 MB test of 1.21 wrote past the end of its memory, and for the fix that is in 1.22 ([#2](https://github.com/Retro32UK/RetroBench32/pull/2)).
+To [Origin-m68k](https://github.com/Origin-m68k), for finding that hard drives were measured too slowly on ECS machines with an accelerator, and for the ideas to count AGA-Storm as an emulator, to test with 4 MB, to show the Dhrystones of xSysInfo as well and to give fast to chip more weight. Also for finding that the 4 MB test of 1.21 wrote past the end of its memory, and for the fix that is in 1.22 ([#2](https://github.com/Retro32UK/RetroBench32/pull/2)). 1.23 has more: the finer 3D score ([#3](https://github.com/Retro32UK/RetroBench32/pull/3)), the cards, memory and drives in the saved file ([#4](https://github.com/Retro32UK/RetroBench32/pull/4)), the right Agnus for an A600 with 1 MB ([#5](https://github.com/Retro32UK/RetroBench32/pull/5)), room for a clock and MFLOPS beyond 4295 ([#6](https://github.com/Retro32UK/RetroBench32/pull/6)) and 60 fps for NTSC in decode.py ([#7](https://github.com/Retro32UK/RetroBench32/pull/7)).
+
+To Dave, Retro32's local AI model (Qwen 35b), who read the source and found that very fast drives could overrun a text buffer in the QR code.
 
 To Andrew Hutchings for [Copperline](https://github.com/CopperlineHQ/copperline), the emulator much of the testing is done in.
 

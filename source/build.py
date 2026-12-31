@@ -11,10 +11,12 @@ sh('python3 boards.py'); sh('python3 models.py')
 if not os.path.exists('b/flame3d.h'): sh('python3 flame3d.py')
 if not os.path.exists('ref.h'): open('ref.h', 'w').write('')
 sh('python3 lofi.py')
-VER = re.search(r'#define VERSION "([^"]*)"', open('main.c').read()).group(1)
+DBG = sys.argv[1:] == ['debug']      # python3 build.py debug: the version that questions the machine (debug.c), instead of the usual ones
+VER = '.'.join(re.search(r'#define %s +"([^"]*)"' % n, open('main.c').read()).group(1) for n in ('RELEASE', 'BUILD')[:1 + DBG])
 import math; open('b/sin.h', 'w').write(','.join(str(round(32767 * math.sin(2 * math.pi * i / 1024))) for i in range(1280)))
 MAD = 'stream frame layer3 layer12 synth bit huffman fixed timer'.split()
 F = '-ffreestanding -fno-builtin -fomit-frame-pointer -O2 -w -I. -DFPM_DEFAULT -DHAVE_LIMITS_H -DNDEBUG -U_FORTIFY_SOURCE -fno-tree-loop-distribute-patterns -mstrict-align -fno-store-merging'
+if DBG: F += ' -DDEBUGDISK'
 sets = []; l3 = open('ext/libmad/layer3.c').read(); t = re.search(r'static\s+struct fixedfloat \{.*?\} const rq_table\[8207\] = \{\s*# include "rq_table.dat"\s*\};', l3, re.S).group(0)
 kind = t[t.index('struct'):t.index('} const') + 1]; open('b/layer3.c', 'w').write(lowmp3.layer3(l3).replace(t, 'extern ' + kind + ' const rq_table[8207];'))       # 32 KB that both decoders share
 open('b/synth.c', 'w').write(lowmp3.synth(open('ext/libmad/synth.c').read())); open('b/rq.c', 'w').write('#include "global.h"\n#include "fixed.h"\n#include "huffman.h"\n#include "layer3.h"\n' + kind + ' const rq_table[8207] = {\n#include "rq_table.dat"\n};\n')
@@ -87,11 +89,18 @@ open('b/pack.in', 'wb').write((open('main.c', 'rb').read() + open('cpu.c', 'rb')
 if not os.path.exists('b/song.mp3'): sh('ffmpeg -loglevel error -y -ss %s -map 0:a -c copy -map_metadata -1 -write_xing 0 -id3v2_version 0 b/song.mp3' % ('30 -t 28.8 -i song.mp3' if os.path.exists('song.mp3') else '0 -t 28.8 -stream_loop 6 -i b/m.mp3'))
 tune = open('b/lofi.bin', 'rb').read()      # the instruments of the demo's music
 song = tune + open('b/song.mp3', 'rb').read() + bytes(16); song += bytes(-len(song) % 512)
+if DBG:         # Karl's picture for this version: 320 x 256 in 8 colours, as an Amiga shows it
+    from PIL import Image
+    pic = Image.open('debug.png').convert('RGB'); px = list(pic.getdata()); many = sorted(set(px), key=lambda c: (-px.count(c), c)); assert pic.size == (320, 256) and len(many) == 8 and many[0] == (0, 0, 0), len(many)
+    pal = [many[i] for i in (0, 1, 2, 4, 3, 5, 6, 7)]        # the most frequent colours are in one plane only: less to draw
+    n = [pal.index(p) for p in px]; open('b/title.in', 'wb').write(bytes(sum((n[at + k] >> plane & 1) << 7 - k for k in range(8)) for plane in range(3) for at in range(0, 81920, 8))); sh('b/pack b/title.in b/title.out')
+    open('b/title.h', 'w').write('static const u32 TITLEPAL[8] = { %s };\nstatic const u8 TITLE[] __attribute__((aligned(4))) = { %s };\n' % (','.join('0x%02x%02x%02x' % p for p in pal), ','.join(map(str, open('b/title.out', 'rb').read()))))
 parts = [open('b/film.cdxl', 'rb').read(), open('b/pack.out', 'rb').read(), open('b/logos.lz', 'rb').read()]; at = 8 * len(parts); head = body = b''
 for p in parts: head += struct.pack('>II', at, len(p)); q = p + bytes(-len(p) % 4); body += q; at += len(q)
 disk('RetroBench32.adf', '', head + body, song)
-tune += bytes(-len(tune) % 512); disk('particles.adf', '-DPARTDEMO', bytes(512), tune)
+tune += bytes(-len(tune) % 512)
+if not DBG: disk('particles.adf', '-DPARTDEMO', bytes(512), tune)
 
 # the disks with their version in the name: this is how they are given to people
 import shutil
-for n in ('RetroBench32', 'particles'): shutil.copy(n + '.adf', 'b/%s-%s.adf' % (n, VER))
+for n in ('RetroBench32',) if DBG else ('RetroBench32', 'particles'): shutil.copy(n + '.adf', 'b/%s-%s%s.adf' % (n, VER, '-debug' * DBG))

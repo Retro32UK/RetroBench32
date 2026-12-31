@@ -30,8 +30,8 @@ static void t_land(void) {
     u32 t, n = 0; int x, y; u8 *p; section("3D: VOXEL LANDSCAPE"); centre(29, "ONE MOMENT"); 
     for (y = 0; y < 128; y++) for (x = 0; x < 128; x++) { int h = 90 + (SN(x * 16 + (SN(y * 8) >> 8)) >> 10) + (SN(y * 24 + (SN(x * 16) >> 8)) >> 10) + (SN((x + y) * 40) >> 12) + (SN((x - y) * 72) >> 13); texture[y * 128 + x] = h < 62 ? 62 : h; }
     p = chunkyscreen(); clearline(29); go(); t = now(); do { u32 a = (now() - t) / (E >> 8); cpu->land(big, texture, a * 40, a * 24 + (SN(a) >> 3), SN(a + (a >> 1)) >> 8, BSIN); showbytes(p); n++; } while (now() - t < SECS(5)); t = now() - t; fps3d[3] = per(n, t, 100); result("3D landscape", fps3d[3], 2, "fps");
-    if (fps3d[0] && fps3d[1] && fps3d[2] && fps3d[3] && fps3d[4]) { static const u16 ref[5] = REF3D; u32 sum = 0; for (x = 0; x < 5; x++) sum += (u32)ref[x] * 1000 / fps3d[x]; mark3d = 500000 / (sum ? sum : 1);
-        if (mark3d > 10000) { for (sum = x = 0; x < 5; x++) sum += (u32)ref[x] * 1000000 / fps3d[x]; mark3d = 500000000 / (sum ? sum : 1); }      /* an Amiga that fast needs finer figures: whole thousandths took a quarter of it away or gave it */
+    /* Fast Amigas need finer precision. Switching scales at 10000 could lower the score as frame rates rose. */
+    if (fps3d[0] && fps3d[1] && fps3d[2] && fps3d[3] && fps3d[4]) { static const u16 ref[5] = REF3D; u32 sum = 0; for (x = 0; x < 5; x++) sum += (u32)ref[x] * 1000000 / fps3d[x]; mark3d = 500000000 / (sum ? sum : 1);
          hold(hz); result("RETROBENCH3D SCORE", mark3d, 0, ""); }      /* 100: an A1200 as it was sold */
     done();
 }

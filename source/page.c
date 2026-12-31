@@ -44,6 +44,8 @@ static int overclocked;        /* oc.c */
 #include "qr.c"
 #pragma GCC pop_options
 #endif
+/* Divide before scaling. Share the calculation with the saved comparisons. */
+static u32 __attribute__((noinline)) ratio100(u32 v, u32 ref) { return v / ref * 100 + v % ref * 100 / ref; }
 static char *short2(char *o, u32 v, u32 much) { return v < much ? num(o, v, 2) : num(o, v / 100, 0); }       /* two decimals, if there is room for them */
 static void summary(int page) {        /* 0: the photo */
     int i; char l[60], *o;
@@ -54,7 +56,7 @@ static void summary(int page) {        /* 0: the photo */
     if (!page) {
         panel(328, 34, 304, 104, "SPEED"); panel(8, 144, 624, 92, "DHRYSTONES AGAINST REAL MACHINES (AS SYSINFO 4.4, NOT XSYSINFO)");
         spec();
-        if (!dhrys) txt(400, 84, "not measured yet", GOLD); else { num(l, dhrys, 0); big2(352, 51, l, INK, 2); txt(dhrys > 999999 ? 474 : 456, 59, "Dhrystones", SOFT); short2(l, mips, 100000); big2(352, 69, l, INK, 2); txt(456, 77, "MIPS", SOFT); if (xdhrys) { o = num(put(l, "xSysInfo: "), xdhrys, 0); o = put(o, ", MIPS "); short2(o, xdhrys / 1757 * 100 + xdhrys % 1757 * 100 / 1757, 100000); txt(352, 88, l, GOLD); } if (fpu) { short2(l, mflops, 100000); big2(352, 98, l, INK, 2); } else txt(352, 104, "no FPU", INK); txt(456, 104, "MFLOPS", SOFT); o = short2(l, chipspeed, 10000); put(o, " x A600"); txt(352, 122, l, INK); txt(456, 122, "Chip memory read", SOFT); }
+        if (!dhrys) txt(400, 84, "not measured yet", GOLD); else { num(l, dhrys, 0); big2(352, 51, l, INK, 2); txt(dhrys > 999999 ? 474 : 456, 59, "Dhrystones", SOFT); short2(l, mips, 100000); big2(352, 69, l, INK, 2); txt(456, 77, "MIPS", SOFT); if (xdhrys) { o = num(put(l, "xSysInfo: "), xdhrys, 0); o = put(o, ", MIPS "); short2(o, ratio100(xdhrys, 1757), 100000); txt(352, 88, l, GOLD); } if (fpu) { short2(l, mflops, 100000); big2(352, 98, l, INK, 2); } else txt(352, 104, "no FPU", INK); txt(456, 104, "MFLOPS", SOFT); o = short2(l, chipspeed, 10000); put(o, " x A600"); txt(352, 122, l, INK); txt(456, 122, "Chip memory read", SOFT); }
         for (i = 7; i < NB; i++) barpx[i] = 336, bars[i].v = 0; barmax = dhrys > 18246 ? dhrys : 18246; for (i = 0; i < 7; i++) { int y = 163 + i * 10; bars[i].y = y; bars[i].c = i ? COOL : HOT; bars[i].v = i ? REF[i - 1].dhry : dhrys; barpx[i] = 0; txt(24, y, i ? REF[i - 1].name : "THIS AMIGA", i ? SOFT : INK); if (i) { right(160, y, REF[i - 1].mhz, SOFT); if (dhrys) { u32 d = REF[i - 1].dhry, v = dhrys < 20000000 ? dhrys * 100 / d : 0; o = put(l, "x "); if (v < 10000) num(o, v, 2); else num(o, v / 100, 0); right(240, y, l, INK); } } else { o = num(l, dhrys, 0); right(240, y, l, INK); } }
     } else if (page == 2) {
         int k = 0, any = 0; u32 mp = 0, busy = 0; for (i = 0; i < NB; i++) { bars[i].y = 52 + i * 9; bars[i].v = 0; barpx[i] = 336; bars[i].c = COOL; }
@@ -78,6 +80,7 @@ static void summary(int page) {        /* 0: the photo */
     txt(24, 243, "CLICK, FIRE, LEFT, RIGHT: OTHER PAGES", INK); right(616, 243, "RIGHT BUTTON, ESC: MENU", INK); if (page == 1 || page > 2) { pagelist(1); } else { pagelist(page); for (i = 0; i <= 76; i++) { u32 f = frames; while (frames == f) ; growbars(i); if (!early && (early = input())) { growbars(i = 76); } } }
 }
 #define HDCHAR(c) ((c) >= 32 && (c) < 127 ? (c) : '?')
+static const char *cachetext(void) { return cpukind < 3 ? "none" : cached > 0 ? "works" : cached < 0 ? (cpukind < 4 ? "no effect" : !bt->chipok ? "no effect, MMU is on" : (u32)bt->fast < 0x1000000 ? "off below 16 MB" : "no effect") : "no fast memory"; }
 static void spec(void) {
     int i; char l[60], *o; static const char *const c[] = { "68000", "68010", "68020", "68030", "68040", "68060" }; u32 a = (u32)_image; panel(8, 34, 304, 104, "THIS AMIGA");
         o = put(l, cpukind == 5 && !fpu ? "68LC060" : cpukind == 4 && !fpu ? "68LC040" : cpukind == 2 && bt->freefast == 0 && aga ? "68EC020" : c[cpukind]); o = put(o, "  "); o = num(o, mhz, 2); put(o, " MHz"); line2(52, "Processor", l);
@@ -87,6 +90,6 @@ static void spec(void) {
 #endif
         o = put(l, aga ? "AGA" : W16(4) & 0x2000 ? "ECS" : "OCS"); put(o, hz == 50 ? ", PAL" : ", NTSC"); line2(79, "Chips", l);
         o = num(l, bt->freechip >> 10, 0); put(o, " KB free"); line2(88, "Chip memory", l); o = num(l, bt->freefast >> 10, 0); put(o, " KB free"); line2(97, "Other memory", l);
-        o = put(l, a < 0x200000 ? "chip " : a >= 0xc00000 && a < 0xe00000 ? "slow " : "fast "); hex(o, a); line2(106, "Program at", l); line2(115, "Data cache", cpukind < 3 ? "none" : cached > 0 ? "works" : cached < 0 ? (cpukind < 4 ? "no effect" : !bt->chipok ? "no effect, MMU is on" : (u32)bt->fast < 0x1000000 ? "off below 16 MB" : "no effect") : "no fast memory");
+        o = put(l, a < 0x200000 ? "chip " : a >= 0xc00000 && a < 0xe00000 ? "slow " : "fast "); hex(o, a); line2(106, "Program at", l); line2(115, "Data cache", cachetext());
     if (bt->hdspeed) { o = num(l, bt->hdspeed, 0); o = put(o, " KB/s "); if (bt->hdname) for (i = 0; bt->hdname[i] && bt->hdname[i] != '.' && i < 8; i++) *o++ = HDCHAR(bt->hdname[i]); *o = 0; line2(124, "Hard disk", l); } else line2(124, "Hard disk", "not found");
 }
