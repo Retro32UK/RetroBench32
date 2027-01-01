@@ -1,10 +1,9 @@
-RETROBENCH32  version 1.23
+RETROBENCH32  version 1.24.001, a test build
 ==========================
 Karl @ Retro32, retro32.com                 made with Claude Code
 
-RetroBench32-1.23.adf the whole benchmark, with the particle demo
-RetroBench32-1.23.lha the same as a program for a hard drive, with an icon
-particles-1.23.adf    the particle demo with music, on its own disk
+RetroBench32-1.24.001-debug.adf  the whole benchmark, with a debug part
+RetroBench32-1.24.001-debug.lha  the same as a program for a hard drive, with an icon
 host.mjs              runs a disk in a Copperline web build and times the host
 source/               everything needed to build all of it
 
@@ -21,7 +20,7 @@ Kickstart 2.0 or newer, hold both mouse buttons while switching on, then choose
 Boot Options, DF1, Use, Boot. This has to be done each time, and changes nothing
 on the hard drive.
 
-FROM A HARD DRIVE: unpack RetroBench32-1.23.lha on the Amiga and start RetroBench32
+FROM A HARD DRIVE: unpack RetroBench32-1.24.001-debug.lha on the Amiga and start RetroBench32
 with its icon, or in the Shell ("RetroBench32 now" does not ask). It needs about
 900 KB of free memory, 256 KB of it chip memory in one piece. It is the same
 benchmark, with these differences:

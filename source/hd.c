@@ -96,6 +96,7 @@ static void inventory(u32 expansion) {
 static int listed(int list, const char *n) { u32 p; int hit = 0; call(exec, -132, 0, 0, 0, 0); for (p = L(exec + list); L(p); p = L(p)) if (L(p + 10) && same(*(char **)(p + 10), n)) hit = 1; call(exec, -138, 0, 0, 0, 0); return hit; }
 static int runson(void) {
     int i; if (listed(350, "bmhd.device")) return ON_PI4000;      /* Pi4000: Emu68 without an Amiga around it, the chips are emulated too. This is its own hard disk driver, always there */
+    for (i = 0; i < known.boards; i++) if (known.board[i].maker == 25197 && known.board[i].product == 1) return ON_BIGMIG;      /* BigMig's hard disk card, there in every setup. Before the PiStorm: it is Emu68 too, and can have a device tree */
     for (i = 0; i < known.boards; i++) { if (known.board[i].maker == 5192 && known.board[i].product > 1) return ON_COPPERLINE; if (known.board[i].maker == 2011 && known.board[i].product == 107) return ON_PISTORM; }
     if (resource("devicetree.resource") || listed(350, "pi-scsi.device") || listed(350, "brcm-sdhc.device") || listed(350, "brcm-emmc.device")) return ON_PISTORM;
     if (resource("uae.resource") || listed(378, "uae.library") || listed(350, "uaehf.device") || listed(350, "uaescsi.device") || *(volatile u16 *)0xf0ff60 == 0xa00e) return ON_UAE; return *(volatile u32 *)0xf0ff60 == 0x4eb900f0 ? ON_COPPERLINE : ON_UNKNOWN;

@@ -93,7 +93,7 @@ static char *savedetails(char *o) {
 static void savetext(void) {
     char *o = (char *)chip + 0x3c000; int i, sect_ = -1; u32 s = overall(), ms = memscore();
     saving.text = o; o = put(o, "RetroBench32 " VERSION KIND ", retro32.com\n\n"); o = machine(o); *o++ = '\n';
-    if (known.on) { o = put(o, known.on == ON_UAE ? "In an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "In an emulator: Copperline" : known.on == ON_PI4000 ? "In an emulator: Pi4000" : known.on == ON_OTHER ? "In an emulator or FPGA, it seems" : known.on == ON_PIALL ? "In an emulator: a PiStorm that emulates the chips as well" : "With a PiStorm"); *o++ = '\n'; }
+    if (known.on) { o = put(o, known.on == ON_UAE ? "In an emulator: WinUAE, FS-UAE or Amiberry" : known.on == ON_COPPERLINE ? "In an emulator: Copperline" : known.on == ON_BIGMIG ? "On BigMig: FPGA chips, an emulated processor" : known.on == ON_PI4000 ? "In an emulator: Pi4000" : known.on == ON_OTHER ? "In an emulator or FPGA, it seems" : known.on == ON_PIALL ? "In an emulator: a PiStorm that emulates the chips as well" : "With a PiStorm"); *o++ = '\n'; }
     if (s) { *o++ = '\n'; o = savevalue(o, "OVERALL SCORE", s, 0, "\n"); }
     if (ms) { if (!s) *o++ = '\n'; o = savevalue(o, "MEMORY SCORE", ms, 0, "   (100: a 68030 at 50 MHz)\n"); }
     for (i = 0; i < nr; i++) {

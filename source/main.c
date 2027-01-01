@@ -30,8 +30,8 @@ static void lowtrap(int on);
 #else
 #define LOWTRAP(on)
 #endif
-#define RELEASE "1.23"      /* what is being worked on */
-#define BUILD "007"         /* the debug versions on the way there: one more for each that is given to anybody */
+#define RELEASE "1.24"      /* what is being worked on */
+#define BUILD "001"         /* the debug versions on the way there: one more for each that is given to anybody */
 #ifdef DEBUGDISK
 #define VERSION RELEASE "." BUILD
 #define KIND " DEBUG"
@@ -249,7 +249,7 @@ static void datacache(void) {
 }
 static void look(void) {           /* before the menu: the clock, and whether the cache holds data */
     static const u16 cyc[6] = { 818, 818, 208, 208, 103, 101 }; u32 t, n, a, b; n = timed(adds, SECS(1) / 4, &t); mhz = perdiv(n, t, cyc[cpukind], 10000); uncached = 0;
-    if ((cpukind == 2 || cpukind == 3) && known.on != ON_UAE && known.on != ON_PISTORM && known.on != ON_PIALL) { extern void divs_(u32); u32 m; t = now(); n = 0; do { divs_(40); n += 40; } while (now() - t < SECS(1) / 8); m = perdiv(n, now() - t, 23080, 100000); sputs("#C "); { char l[20]; num(l, m, 2); sputs(l); } sputs("\r\n"); if (m > mhz + mhz / 4 && m < mhz * 6) mhz = m, uncached = 1; }
+    if ((cpukind == 2 || cpukind == 3) && known.on != ON_UAE && known.on != ON_PISTORM && known.on != ON_PIALL && known.on != ON_BIGMIG) { extern void divs_(u32); u32 m; t = now(); n = 0; do { divs_(40); n += 40; } while (now() - t < SECS(1) / 8); m = perdiv(n, now() - t, 23080, 100000); sputs("#C "); { char l[20]; num(l, m, 2); sputs(l); } sputs("\r\n"); if (m > mhz + mhz / 4 && m < mhz * 6) mhz = m, uncached = 1; }
     if (cpukind < 3 || !bt->fast) return; a = cacheread(SECS(1) / 8); b = fastread(bt->fast, SECS(1) / 8); cached = a > b + b / 3 ? 1 : -1;
 }
 static void t_mem(void) {

@@ -20,5 +20,6 @@ for l in open('ext/ID_Database.s', encoding='latin1'):
         if t != '?': cur[2].append((int(k[2]), clean(t)[:33])); n += 1
     elif cur and (k := re.match(r'\s+boardf\s+(\d+),(\w+)', l)):
         i = int(k[1]); cur[2].append((i, F.get((cur[0], i), k[2].split('_')[1].capitalize() + ' board'))); n += 1
+cur = [25197, 'BigMig', [(1, 'hard disk'), (2, 'maths libraries'), (3, 'memory')]]; flush()      # MiSTer's BigMig, out of its source: not in the database
 out += b'\0\0\0'
 open('b/boards.h', 'w').write('static const u8 BOARDS[] = {%s};\n' % ','.join(map(str, out))); print('boards: %d of %d makers, %d bytes' % (n, m, len(out)))

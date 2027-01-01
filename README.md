@@ -1,5 +1,7 @@
 # RetroBench32
 
+> **This branch is a test build, 1.24.001.** It is here to try out what goes into 1.24. Its results are not for the world ranking, so it shows no code to scan. For the proper release go to the [main branch](https://github.com/Retro32UK/RetroBench32/tree/main).
+
 Another Amiga benchmark app, but with added particle effects and a demo mode. Enjoy.
 
 ![Loading bar, ray tracing, path tracing and RetroBench3D](pictures/preview.png)
@@ -12,10 +14,8 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 
 | File | What it is |
 |---|---|
-| [RetroBench32-1.23.adf](RetroBench32-1.23.adf) | the whole benchmark, with the particle demo |
-| [RetroBench32-1.23.lha](RetroBench32-1.23.lha) | the same benchmark as a program for your hard drive, with an icon |
-| [particles-1.23.adf](particles-1.23.adf) | just the particle demo and its music |
-| [RetroBench32-1.23.zip](RetroBench32-1.23.zip) | both disks, the README and the source |
+| [RetroBench32-1.24.001-debug.adf](RetroBench32-1.24.001-debug.adf) | the test build as a bootable disk, with DEBUG: QUESTION THIS AMIGA in the place of the particle demo |
+| [RetroBench32-1.24.001-debug.lha](RetroBench32-1.24.001-debug.lha) | the same as a program for your hard drive, with an icon |
 
 ## What it does
 
@@ -30,7 +30,7 @@ A bootable disk for every PAL Amiga with 1 MB and Kickstart 1.3 or newer, from t
 - **Photo page**: one QR code with every result. Scan it and join the world ranking at bench32.retro32.com
 - **Overclocking**: sets the clock of TF360, TF1260 and TF4060 cards, with a warning and a stability test before the speed is yours
 - **Save the results** as a text file on a disk of your own, or on the hard drive
-- **Emulators and PiStorm** are recognised, as far as they give themselves away
+- **Emulators, PiStorm and BigMig** are recognised, as far as they give themselves away
 - **A particle demo** with its own music and up to 31 effects
 
 ![The particle effects](pictures/particle-effects.png)
@@ -43,7 +43,7 @@ A disk in DF1: comes after the hard drive, so the Amiga starts from the hard dri
 
 ## From a hard drive
 
-Unpack [RetroBench32-1.23.lha](RetroBench32-1.23.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
+Unpack [RetroBench32-1.24.001-debug.lha](RetroBench32-1.24.001-debug.lha) on the Amiga and start RetroBench32 with its icon, or in the Shell. It needs about 900 KB of free memory, 256 KB of it chip memory in one piece.
 
 - It takes over the whole Amiga: save your work first. A restart (CTRL and both Amiga keys) is the way back
 - Before that, every file system is asked to write what it still has and then to stop, so that nothing is left half written
